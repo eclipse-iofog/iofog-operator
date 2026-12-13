@@ -1,12 +1,18 @@
-# Securing the control plane cluster
+---
+title: Securing the cluster
+description: TLS and certificate authorities for the Controller, Router and NATS on Kubernetes, with Ingress or pod TLS, generated or own CAs, and CA import.
+audience: operator
+---
 
-This guide explains how TLS and certificate authorities (CAs) work for the **Controller**, **Router**, and **NATS** when managed by the ioFog / Datasance PoT operator. It covers:
+# Securing the cluster
+
+This guide explains how TLS and certificate authorities (CAs) work for the **Controller**, **Router** and **NATS** when the operator manages them. It covers:
 
 - HTTPS for the Controller using a **pod-mounted TLS Secret** or **Ingress**
 - **Self-signed CA generation** vs **bring-your-own CA** for Router and NATS
 - **CA import** into the Controller API
-- **Edge agents** trusting those CAs (conceptual)
-- **cert-manager** and **nginx** examples
+- **Edge nodes** trusting those CAs (conceptual)
+- **cert-manager** and **NGINX** examples
 
 For CR field defaults and URL derivation, see [ControlPlane CRD reference](./controlplane-crd.md). For how those Secrets are mounted, how `skrouterd.json` and `server.conf` are built, and how the operator registers the router and NATS hub, see [Router and NATS](./router-and-nats.md).
 
@@ -29,7 +35,7 @@ This is separate from:
 - Router Secrets (`router-site-ca`, …)
 - NATS Secrets (`nats-site-ca`, …)
 
-See [ControlPlane CRD — Database TLS and `ca`](./controlplane-crd.md#database-tls-and-ca) for encoding examples and when to set each field.
+See [ControlPlane CRD: Database TLS and `ca`](./controlplane-crd.md#database-tls-and-ca) for encoding examples and when to set each field.
 
 ---
 
@@ -38,16 +44,16 @@ See [ControlPlane CRD — Database TLS and `ca`](./controlplane-crd.md#database-
 ```mermaid
 flowchart LR
   subgraph north_south [North-south - users and tools]
-    U[Users / potctl / SDK]
+    U[Users, CLI, SDK]
     U -->|HTTPS optional| CTRL[Controller API :51121]
     U -->|HTTPS via Ingress| ING[Ingress]
     ING --> CTRL
   end
 
   subgraph messaging [East-west / edge messaging]
-    EDGE[Edge agents]
+    EDGE[Edgelet nodes]
     EDGE -->|TLS| RTR[Router :5671]
-    EDGE -->|TLS| NATS[NATS :4222 / :8883]
+    EDGE -->|TLS| NATS[NATS leaf :7422]
   end
 
   subgraph secrets [Namespace Secrets]
@@ -100,7 +106,7 @@ Expected Secret type: **`kubernetes.io/tls`** with keys:
 
 Readiness probe uses **`curl -sfk`** against `https://127.0.0.1:51121/api/v3/status` when HTTPS is enabled.
 
-### Pattern A: LoadBalancer + pod TLS
+### Pattern A: LoadBalancer and pod TLS
 
 Use when the cloud LoadBalancer forwards **TCP** to the Controller Service ports and the Controller terminates TLS.
 
@@ -134,14 +140,14 @@ kubectl patch secret controller-api-tls -n iofog --type='json' \
 
 Ensure the certificate **SANs** include the hostname or IP clients use. That same host is what the operator verifies: it still dials `controller.<namespace>.svc.cluster.local` (or the LoadBalancer address for the reachability check), and sets TLS `ServerName` to the resolved `publicUrl` host. A DNS name and a LoadBalancer IP both work when the certificate contains that name. Optional `ca.crt` in `controller.secretName` is appended to the system trust store for this check. A public CA keeps working when `ca.crt` is absent or is only an intermediate. Do not rely on certificate verification being skipped.
 
-### Pattern B: ClusterIP + Ingress TLS
+### Pattern B: ClusterIP and Ingress TLS
 
 Use when an **Ingress controller** terminates TLS and routes to the Controller Service inside the cluster.
 
 **Requirements:**
 
-- `spec.services.controller.type: ClusterIP`
-- `spec.ingresses.controller.host` set (non-empty)
+- `spec.services.controller.type: ClusterIP` (this alone makes the operator create the Ingress)
+- `spec.ingresses.controller.host` set, so the Ingress rule and the derived public URL have a host
 
 The operator creates Ingress **`controller`** with:
 
@@ -172,11 +178,11 @@ spec:
 
 **URL derivation:** With Ingress mode, if `publicUrl` is omitted the operator sets `https://<host>` when `ingresses.controller.secretName` is set, otherwise `http://<host>`. If `trustProxy` is omitted, the operator defaults it to **`true`**.
 
-#### B1 — Ingress terminates TLS, Controller speaks HTTP
+#### B1: Ingress terminates TLS, Controller speaks HTTP
 
 - `controller.https: false`
 - Ingress holds the public certificate (`controller-tls`).
-- nginx forwards plain HTTP to the pod.
+- NGINX forwards plain HTTP to the pod.
 
 Example annotations:
 
@@ -190,7 +196,7 @@ ingresses:
 
 No `backend-protocol` annotation is required (default HTTP to backend).
 
-#### B2 — Ingress terminates TLS and Controller also uses HTTPS (re-encrypt)
+#### B2: Ingress terminates TLS and Controller also uses HTTPS (re-encrypt)
 
 - `controller.https: true`
 - `controller.secretName` must mount a cert the **Ingress trusts** (often same SAN, internal CA, or shared cert).
@@ -208,7 +214,7 @@ controller:
 
 Clients still hit `https://controller.example.com` on the Ingress. The path is: **Client → TLS → Ingress → TLS → Controller pod**.
 
-#### cert-manager Certificate (Ingress TLS)
+#### cert-manager certificate for the Ingress
 
 ```yaml
 apiVersion: cert-manager.io/v1
@@ -293,7 +299,7 @@ Common name subjects: `iofog-router` (site), `iofog-router-local` (local).
 
 ### Other Router secret names (constants)
 
-The reconcile code references additional Skupper secret names (`skupper-local-client`, `skupper-console-certs`, etc.) for a full Skupper deployment; the operator’s `createRouterSecrets` path documented here focuses on the **four** Secrets above that gate TLS for the ioFog Router pod.
+The reconcile code also defines other Skupper Secret names, such as `skupper-local-client` and `skupper-console-certs`. The operator does not create them. Router TLS depends only on the **four** Secrets above.
 
 ---
 
@@ -355,7 +361,7 @@ All operator-generated certificates use `internal/util/certs.GenerateSecret`:
 | Leaf generation | Signed by parent CA from Secret `tls.crt` / `tls.key` |
 | Secret keys | `tls.crt`, `tls.key`, `ca.crt` (for leaves, copy of CA cert) |
 
-**Panic risk:** Invalid PEM in an existing CA Secret can cause generation to fail fatally during reconcile—validate PEM when bringing your own CA.
+> **Warning:** If an existing CA Secret holds invalid PEM, certificate generation calls `log.Fatal` and the operator process exits. Kubernetes restarts it, and it fails again on the next reconcile. Check the PEM before you bring your own CA.
 
 ---
 
@@ -382,25 +388,25 @@ API call (conceptually):
 
 The Controller reads the CA material from the **same namespace** as the ControlPlane. If `GetCA` returns not found, the operator calls **`CreateCA`**. Existing CAs are not recreated.
 
-This catalog is what downstream **edge** components use when connecting to Router/NATS with operator-issued or custom CAs.
+Edge nodes get their trust material for the Router and NATS from this catalog, whether the CAs were issued by the operator or by you.
 
 ---
 
-## Edge agents and trust (high level)
+## Edge nodes and trust (high level)
 
-Edge agents (Edgelet) and tools such as **potctl** / **iofogctl** connect to:
+Edgelet nodes and the CLI connect to:
 
 - **Controller** at `CONTROLLER_PUBLIC_URL` / configured API URL (HTTPS when you enable it)
 - **Router** messaging port (**5671**, TLS)
-- **NATS** (client **4222**, MQTT **8883**, etc.) when hubs are used
+- **NATS** hub on the leafnode port (**7422**, TLS) when NATS is enabled. Leaf NATS on a node dials the hub there. The client port **4222** is only on the in-cluster `nats-server` Service
 
 **Trust chain:**
 
 1. For **Controller HTTPS**, clients must trust the **public** certificate (Let’s Encrypt, corporate CA, or explicit `--insecure` in dev).
-2. For **Router/NATS**, clients typically trust CAs **imported into the Controller** (site/local CA Secrets above). Provisioning flows distribute agent configuration referencing those CAs.
-3. If you replace self-signed CAs with **enterprise CAs**, pre-create the four Router / four NATS Secrets (or CAs + let operator sign leaves), then verify CAs appear in the Controller CA API and re-provision or update agents as required by your Edgelet version.
+2. For **Router/NATS**, clients typically trust CAs **imported into the Controller** (site/local CA Secrets above). Provisioning gives each node a configuration that references those CAs.
+3. If you replace self-signed CAs with **enterprise CAs**, pre-create the four Router / four NATS Secrets (or CAs + let operator sign leaves), then verify CAs appear in the Controller CA API and re-provision or update the Edgelet nodes as your Edgelet version requires.
 
-Consult Edgelet / agent documentation for exact certificate bundle paths and rotation procedures for your release.
+The Edgelet documentation has the certificate bundle paths and rotation steps for your release.
 
 ---
 
@@ -412,13 +418,13 @@ Consult Edgelet / agent documentation for exact certificate bundle paths and rot
 - [ ] Set `publicUrl` / `consoleUrl` to match what browsers and CLI use.
 - [ ] For Ingress: set `trustProxy: true` when behind a reverse proxy.
 - [ ] For embedded OIDC: use `passwordSecretRef` instead of inline bootstrap password in Git.
-- [ ] For external DB with private CA: `database.ssl: true` and `database.ca` as base64(PEM) — not the same as Ingress or Router TLS Secrets.
+- [ ] For external DB with private CA: `database.ssl: true` and `database.ca` as base64(PEM). These are not the Ingress or Router TLS Secrets.
 
 ### Router / NATS
 
 - [ ] Decide: operator self-signed vs corporate CA.
 - [ ] If BYO: create CA Secrets **before** reconcile or accept one-time generation order.
-- [ ] Ensure external **address** in cert SANs matches what edges use (LB DNS or ingress hostname).
+- [ ] Ensure external **address** in cert SANs matches what edge nodes use (LB DNS or ingress hostname).
 - [ ] Plan rotation: delete stale Secrets to regenerate; restart Router/NATS pods.
 
 ### Namespace hygiene
@@ -438,11 +444,11 @@ Consult Edgelet / agent documentation for exact certificate bundle paths and rot
 | OIDC redirect HTTP/HTTPS mismatch | `publicUrl` scheme vs actual entrypoint; set `trustProxy` |
 | NATS hub not registered | NATS enabled but no LB address and empty `ingresses.nats.address` |
 | Import CA failures | Controller not ready; login failure; Secret missing or wrong namespace |
-| Router TLS errors after hostname change | Server Secrets not regenerated—delete `router-site-server` / `router-local-server` and reconcile |
+| Router TLS errors after hostname change | Server Secrets are not regenerated. Delete `router-site-server` and `router-local-server`, then change the ControlPlane to trigger a reconcile |
 
 ---
 
-## Quick reference — TLS Secret names
+## Quick reference: TLS Secret names
 
 | Component | Secret names |
 |-----------|----------------|

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Docs** - the README, `docs/controlplane/` and the Helm chart README carry front matter and a `docs/docs.yaml` manifest for the docs site. `docs/controlplane/operator.md` is now `how-it-works.md`. Install commands use a version variable instead of a typed version.
+
+### Fixed
+
+- **Docs** - the CRD reference said the DB credentials Secret is created once; the operator updates it on every pass. It also listed default ports for `ingresses.router`; the operator registers those ports as written. All `spec.auth`, `spec.vault` and `ingresses.nats` sub-fields are now listed.
+
 ## [3.9.5] - 2026-11-19
 
 ### Changed

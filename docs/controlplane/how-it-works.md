@@ -1,8 +1,14 @@
+---
+title: How the operator works
+description: How the operator process watches ControlPlane resources, sets status conditions and runs the Controller reconcile path step by step.
+audience: operator
+---
+
 # How the operator works
 
-The ioFog / Datasance operator is a Kubernetes controller. It watches **ControlPlane** custom resources and creates the control-plane workloads in that resource’s namespace: the **Controller** Deployment, the **Router** Deployment, and (unless disabled) the **NATS** StatefulSet, plus Services, Secrets, ConfigMaps, RBAC, an optional Ingress, and an optional SQLite PVC.
+The operator is a Kubernetes controller. It watches **ControlPlane** custom resources and creates the control-plane workloads in that resource’s namespace: the **Controller** Deployment, the **Router** Deployment, and (unless disabled) the **NATS** StatefulSet, plus Services, Secrets, ConfigMaps, RBAC, an optional Ingress, and an optional SQLite PVC.
 
-It does **not** deploy edge applications, agents, or microservices. Those are created with potctl, iofogctl, or the ioFog Go SDK against the Controller API after this operator has brought the control plane up.
+It does **not** deploy edge nodes, applications or microservices. Create those with the CLI, the Controller REST API or the Go SDK once the control plane is up.
 
 Field-by-field CR reference: [ControlPlane CRD](./controlplane-crd.md). Router and NATS workloads, certificates, and config files: [Router and NATS](./router-and-nats.md). Controller HTTPS, Ingress TLS, and CA import: [Securing the cluster](./securing-cluster.md).
 
@@ -13,7 +19,7 @@ Field-by-field CR reference: [ControlPlane CRD](./controlplane-crd.md). Router a
 | Setting | Behavior |
 |---------|----------|
 | API types | Kubernetes core types plus `ControlPlane` / `ControlPlaneList` |
-| Watch | `WATCH_NAMESPACE`. Empty means cluster scope (as documented on the operator). A non-empty value limits the cache to that namespace |
+| Watch | `WATCH_NAMESPACE`. Empty means cluster scope. A non-empty value limits the cache to that namespace. The Helm chart and the manifests set it to the operator's own namespace |
 | Leader election | Off unless `--enable-leader-election` is set. ID `iofog.operator` |
 | Metrics | `--metrics-addr`, default `:8080` |
 | Controllers | One: `ControlPlaneReconciler` |
@@ -77,7 +83,7 @@ All names are in the ControlPlane namespace. Labels include `app.kubernetes.io/n
 
 The Controller Role allows the pod to manage ConfigMaps and Services, read Secrets, get/list/watch StatefulSets, and update/patch the StatefulSet named `nats`. That is how the Controller process (not the operator) can adjust NATS after bootstrap. The operator itself uses the service account installed with the operator manifests.
 
-Pod security context is UID/GID/fsGroup **10000**. Image pull policy is `Always`. Replicas default to **1** when `spec.replicas.controller` is 0. More than one replica needs an external database; SQLite uses a recreate strategy and a single PVC.
+The pod runs as UID, GID and fsGroup **10000**. Image pull policy is `Always`. Replicas default to **1** when `spec.replicas.controller` is 0. More than one replica needs an external database; SQLite uses a recreate strategy and a single PVC.
 
 ### Service ports
 
@@ -100,11 +106,11 @@ The operator does not pass database passwords or OIDC secrets as plain env value
 
 `spec.database.ca` is a **base64-encoded PEM** string. The operator copies it unchanged into the Secret key `ca`. See [Database TLS](./controlplane-crd.md#database-tls-and-ca).
 
-Other env is literal: `DB_PROVIDER`, `CONTROL_PLANE=Kubernetes`, `CONTROLLER_NAME`, `CONTROLLER_NAMESPACE`, router and NATS image names (`ROUTER_IMAGE_1`…`4`, `NATS_IMAGE_1`…`4`), `NATS_ENABLED`, `ECN_NAME`, `PID_BASE` (default `/home/runner`), `LOG_LEVEL` (default `info`), plus auth tuning, events, vault, `CONTROLLER_PUBLIC_URL`, `CONSOLE_URL`, `CONSOLE_PORT`, and `TRUST_PROXY`.
+Other env is literal: `DB_PROVIDER`, `CONTROL_PLANE=Kubernetes`, `CONTROLLER_NAME`, `CONTROLLER_NAMESPACE`, router and NATS image names (`ROUTER_IMAGE_1`…`4`, `NATS_IMAGE_1`…`4`), `NATS_ENABLED`, `ECN_NAME` (see [`controller.ecn`](controlplane-crd.md#speccontroller)), `PID_BASE` (default `/home/runner`), `LOG_LEVEL` (default `info`), plus auth tuning, events, vault, `CONTROLLER_PUBLIC_URL`, `CONSOLE_URL`, `CONSOLE_PORT`, and `TRUST_PROXY`.
 
 When `spec.controller.https` is true, the Deployment also mounts `spec.controller.secretName` at `/etc/iofog/controller-cert/` and sets `TLS_PATH_*`. Readiness then uses `curl` against `https://127.0.0.1:51121/api/v3/status`. Otherwise readiness is an HTTP GET on `/api/v3/status`. See [Securing the cluster](./securing-cluster.md#controller-https).
 
-If `database.host` is empty, a volume mounts PVC `controller-sqlite` at the Controller SQLite directory and the Deployment strategy is **Recreate** instead of rolling update.
+If `database.host` is empty, a volume mounts PVC `controller-sqlite` (1Gi) at the Controller SQLite directory and the Deployment strategy is **Recreate** instead of rolling update.
 
 ### Public URL before the pod is created
 
@@ -151,10 +157,10 @@ ServiceAccount, Role, and RoleBinding are created if absent. Existing Role and R
 
 Then:
 
-- **`controller-db-credentials`**, **`controller-auth-credentials`**, and **`controller-vault-credentials`** (if vault is configured) are created, or **updated** when they already exist. An update sets a restart flag used at the end of this reconcile.
+- **`controller-db-credentials`**, **`controller-auth-credentials`**, and **`controller-vault-credentials`** (if vault is configured) are created, or **updated** when they already exist. An update sets a restart flag used at the end of this reconcile ([step 7](#7-credential-restart)).
 - Any other Secrets attached to the controller microservice are created only if missing (`createSecrets` does not overwrite).
 - Service `controller` is created or updated (ports, type, annotations, loadBalancer IP).
-- If the Service type is **ClusterIP**, Ingress `controller` is created or patched (host, class, TLS secret, annotations, paths `/` → console and `/api/v3` → API). When `auth.mode` is `embedded`, `/oidc` is also routed to the API. TLS behavior is in [Securing the cluster](./securing-cluster.md#pattern-b-clusterip--ingress-tls).
+- If the Service type is **ClusterIP**, Ingress `controller` is created or patched (host, class, TLS secret, annotations, paths `/` → console and `/api/v3` → API). When `auth.mode` is `embedded`, `/oidc` is also routed to the API. TLS behavior is in [Securing the cluster](./securing-cluster.md#pattern-b-clusterip-and-ingress-tls).
 
 ### 3. Deployment
 
@@ -181,9 +187,9 @@ An error whose text contains `invalid credentials` is ignored so a first-boot ra
 
 These calls use the same in-cluster client:
 
-1. **`PutDefaultRouter`** — host is the Router Service LoadBalancer address, or `ingresses.router.address`. LoadBalancer waits until an address exists. Missing both is an error. Ports and payload: [Router registration](./router-and-nats.md#registering-the-default-router).
+1. **`PutDefaultRouter`**: the host is the Router Service LoadBalancer address, or `ingresses.router.address`. LoadBalancer waits until an address exists. Missing both is an error. Ports and payload: [Router registration](./router-and-nats.md#registering-the-default-router).
 2. **`UpsertNatsHub`** when NATS is enabled and a host is known (NATS LoadBalancer address, or `ingresses.nats.address`). A failed upsert requeues for **10 seconds**. No host means the hub is skipped. Details: [NATS hub registration](./router-and-nats.md#registering-the-nats-hub).
-3. **`ImportCertificates`** — `CreateCA` for `router-site-ca`, `default-router-local-ca`, and when NATS is enabled `nats-site-ca` and `default-nats-local-ca`, each as type `k8s-secret`. Already-imported names are skipped. Failure requeues for **10 seconds**. See [Importing CAs](./securing-cluster.md#importing-cas-into-the-controller).
+3. **`ImportCertificates`**: `CreateCA` for `router-site-ca`, `default-router-local-ca`, and when NATS is enabled `nats-site-ca` and `default-nats-local-ca`, each as type `k8s-secret`. Already-imported names are skipped. Failure requeues for **10 seconds**. See [Importing CAs](./securing-cluster.md#importing-cas-into-the-controller).
 
 NATS reconcile also calls the Controller earlier, on `GET /api/v3/nats/bootstrap`, to persist JWT and credentials before the StatefulSet starts. That is independent of hub registration. See [NATS bootstrap](./router-and-nats.md#bootstrap-from-the-controller-before-the-statefulset).
 
@@ -198,7 +204,9 @@ NodePort and other types skip both checks.
 
 ### 7. Credential restart
 
-If the DB, auth, or vault Secret **already existed** and was updated in step 2, the operator updates the controller Deployment again (`restartPodsForDeployment`) so pods pick up the new Secret data. Creating those Secrets for the first time does not set the flag.
+If the DB, auth or vault Secret **already existed**, step 2 updated it and set a restart flag. Creating those Secrets for the first time does not set the flag. With the flag set, the operator calls `restartPodsForDeployment`, which writes the controller Deployment back unchanged.
+
+> **Caution:** That call does not change the pod template, so Kubernetes does not roll the pods. Environment variables read from a Secret only change when a pod starts. To be sure new credentials are in use, restart the Deployment yourself, for example `kubectl rollout restart deployment/controller -n <namespace>`. <!-- TODO(verify): restartPodsForDeployment (controllers/controlplanes/k8s.go) updates the Deployment without a template change, and the Secret update in step 2 runs on every pass. Confirm the intended behaviour; a restartedAt annotation would make the restart real. -->
 
 ### 8. Back to the state machine
 

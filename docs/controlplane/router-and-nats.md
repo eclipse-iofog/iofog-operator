@@ -1,6 +1,12 @@
-# Router and NATS: workloads, TLS, configuration, and Controller registration
+---
+title: Router and NATS
+description: How the operator builds the Router Deployment and NATS StatefulSet, their certificates and config files, and registers them with the Controller.
+audience: operator
+---
 
-This document describes how the operator creates the **Router** Deployment and the **NATS** StatefulSet, how certificates and configuration files are produced, and how the operator registers the **default router** and the **NATS hub** with the Controller API.
+# Router and NATS
+
+This page describes how the operator creates the **Router** Deployment and the **NATS** StatefulSet, how certificates and configuration files are produced, and how the operator registers the **default router** and the **NATS hub** with the Controller API.
 
 TLS bring-your-own CA, secret immutability, and edge trust are also covered in [Securing the cluster](./securing-cluster.md). This page is the workload-and-config view of the same mechanisms.
 
@@ -14,9 +20,9 @@ While the ControlPlane condition is `deploying` or `updating`, three reconcilers
 |------------|----------|----------------------------|
 | `reconcileRouter` | Deployment `router`, Service `router`, ConfigMap `iofog-router`, TLS Secrets | No |
 | `reconcileNats` | StatefulSet `nats`, Services, ConfigMaps, bootstrap Secrets, TLS Secrets | No (calls Controller only to **read** NATS bootstrap) |
-| `reconcileIofogController` | Controller Deployment | **Yes** — default router, NATS hub, and CA import |
+| `reconcileIofogController` | Controller Deployment | **Yes**: default router, NATS hub and CA import |
 
-The operator process, status machine, and Controller login are in [How the operator works](./operator.md). Registration happens only after the Controller API is reachable and the operator has logged in. Router and NATS pods can exist before registration finishes; edges use the addresses stored in the Controller after registration succeeds.
+The operator process, status machine, and Controller login are in [How the operator works](./how-it-works.md). Registration happens only after the Controller API is reachable and the operator has logged in. Router and NATS pods can exist before registration finishes. Edge nodes use the addresses stored in the Controller once registration succeeds.
 
 ```mermaid
 sequenceDiagram
@@ -53,7 +59,7 @@ NATS reconcile exits immediately when `spec.nats.enabled` is `false` (or when NA
 | ServiceAccount / Role / RoleBinding | `router` | Watch pods, configmaps, secrets, services; leases |
 | Secrets | see [Certificates](#router-certificates) | |
 
-A second Deployment `router-2` exists in code only when an internal HA flag is true. That flag is **not** wired to the CR (`spec.router` is unused). A standard ControlPlane creates **one** router.
+The code can create a second Deployment, `router-2`, behind an internal HA flag. The CR has no field for that flag, so a ControlPlane always creates **one** router.
 
 Pod labels include `application: interior-router`, `skupper.io/component: router`, `skupper.io/type: site`, plus operator standard labels. Prometheus annotations scrape port **9090**.
 
@@ -98,7 +104,7 @@ Server certificate subject and SANs:
 
 Each Secret has `tls.crt`, `tls.key`, and `ca.crt`. For a CA Secret, `ca.crt` is the same as `tls.crt`. For a server Secret, `ca.crt` is the signing CA.
 
-**Bring your own CA:** create `router-site-ca` and/or `default-router-local-ca` (and optionally the server Secrets) **before** reconcile. The operator signs missing server certs with the CA that is already in the cluster. Existing Secrets are not overwritten on later reconciles. Details and rotation: [Securing the cluster — Router TLS](./securing-cluster.md#router-tls-secrets).
+**Bring your own CA:** create `router-site-ca` and/or `default-router-local-ca` (and optionally the server Secrets) **before** reconcile. The operator signs missing server certs with the CA that is already in the cluster. Existing Secrets are not overwritten on later reconciles. Details and rotation: [Securing the cluster: Router TLS](./securing-cluster.md#router-tls-secrets).
 
 The Deployment mounts only the **server** Secrets:
 
@@ -157,7 +163,7 @@ The operator chooses a proxy and calls the Controller client **`PutDefaultRouter
 
 Sample CR comments use `5671` / `55671` / `45671` for the ingress block so the registered ports match the listeners in `skrouterd.json`.
 
-Edges and tools then learn the router endpoint from the Controller, not by reading the Kubernetes Service directly.
+Edge nodes and tools then learn the router endpoint from the Controller, not by reading the Kubernetes Service directly.
 
 ---
 
@@ -200,10 +206,10 @@ Scheme is `https` only when `spec.controller.https` is true. It logs in, then ca
 
 | Secret | Contents |
 |--------|----------|
-| `nats-operator-seed` | key `seed` — operator seed from the API |
-| `nats-creds-sys-admin-hub` | key `admin-hub.creds` — base64-decoded creds file |
+| `nats-operator-seed` | key `seed`: the operator seed from the API |
+| `nats-creds-sys-admin-hub` | key `admin-hub.creds`: the base64-decoded creds file |
 
-The operator JWT and system-account public key are written into `server.conf` and the JWT ConfigMap (below). They are not a separate “JWT secret”.
+The operator JWT and system-account public key are written into `server.conf` and the JWT ConfigMap (below). They are not a separate JWT Secret.
 
 JetStream encryption key Secret **`nats-jetstream-key-<controlplane-name>`**, key **`jsk`**: 32 random bytes, base64-encoded. Created once; reused if `jsk` is already present. Mounted at `/etc/nats/jetstream` and also injected as env `JETSTREAM_KEY`. `JETSTREAM_PREV_KEY` is empty on first install.
 
@@ -240,7 +246,7 @@ External address for SANs:
 | `ingresses.nats.address` is set | that hostname |
 | neither | SANs are in-cluster names only; hub registration is skipped later if address is still empty |
 
-Bring-your-own CA uses the same secret names. See [Securing the cluster — NATS TLS](./securing-cluster.md#nats-tls-secrets).
+Bring-your-own CA uses the same secret names. See [Securing the cluster: NATS TLS](./securing-cluster.md#nats-tls-secrets).
 
 Mounts:
 
@@ -273,7 +279,7 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `cluster.name` | ControlPlane **metadata.name** |
 | `cluster.port` | 6222 |
 | `cluster.no_advertise` | `true` |
-| `cluster.routes` | `nats://nats-<i>.nats-headless:6222` for each replica, **plus** any non-ordinal routes already in the ConfigMap (for example routes the Controller added for agents). Operator ordinals are replaced, not duplicated |
+| `cluster.routes` | `nats://nats-<i>.nats-headless:6222` for each replica, **plus** any non-ordinal routes already in the ConfigMap (for example routes the Controller added for edge nodes). Operator ordinals are replaced, not duplicated |
 | `cluster.tls` | files under `/etc/nats/certs/nats-site-server` (`ca.crt`, `tls.crt`, `tls.key`), `verify: true`, `handshake_first: true` |
 | `leafnodes.port` | 7422 |
 | `leafnodes.advertise` | `<external-address>:<leafPort>` when an external address exists. `leafPort` is `ingresses.nats.leafPort` if &gt; 0, otherwise **7422**. Omitted when there is no external address |
@@ -322,11 +328,11 @@ Ports sent to the API (0 in the CR is replaced by the default):
 | mqtt | 8883 |
 | http (monitor) | 8222 |
 
-When using ingress, set `ingresses.nats` to the hostname and ports that **external** clients use. Those values are what the Controller stores for agents. They do not retarget the Kubernetes Service ports.
+When using ingress, set `ingresses.nats` to the hostname and ports that **external** clients use. Those values are what the Controller stores for edge nodes. They do not retarget the Kubernetes Service ports.
 
 ### Importing CAs into the Controller
 
-After hub registration, controller reconcile imports CA Secrets so the Controller catalog can hand trust material to agents. Each call is `CreateCA` with `type: k8s-secret` and `secretName` equal to the Secret name, only if `GetCA` returns not found.
+After hub registration, controller reconcile imports CA Secrets so the Controller catalog can hand trust material to edge nodes. Each call is `CreateCA` with `type: k8s-secret` and `secretName` equal to the Secret name, only if `GetCA` returns not found.
 
 | Secret imported | When |
 |-----------------|------|
@@ -335,7 +341,7 @@ After hub registration, controller reconcile imports CA Secrets so the Controlle
 | `nats-site-ca` | NATS enabled |
 | `default-nats-local-ca` | NATS enabled |
 
-The Controller reads the Secret in the ControlPlane namespace. This is the link between the certificates mounted on Router/NATS and the CA list agents receive. See [Securing the cluster — Importing CAs](./securing-cluster.md#importing-cas-into-the-controller).
+The Controller reads the Secret in the ControlPlane namespace. This is the link between the certificates mounted on Router/NATS and the CA list that edge nodes receive. See [Securing the cluster: Importing CAs](./securing-cluster.md#importing-cas-into-the-controller).
 
 ---
 
