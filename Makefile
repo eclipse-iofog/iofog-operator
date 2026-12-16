@@ -213,7 +213,18 @@ vulncheck: ## Dependency vulnerability scan (govulncheck + go mod verify)
 	@echo "🔍 Verifying module integrity..."
 	@go mod verify
 
-quality: lint security-code vulncheck ## Full quality gate (lint + gosec + govulncheck)
+quality: lint security-code vulncheck sbom-check ## Full quality gate (lint + gosec + govulncheck + SBOM drift)
+
+# license-gen writes the SBOM files from sbom.json
+LICENSEGEN_VERSION ?= v1.0.0
+LICENSEGEN         := go run github.com/Datasance/license-gen/cmd/license-gen@$(LICENSEGEN_VERSION)
+
+.PHONY: sbom sbom-check
+sbom: ## Regenerate SBOM.md, LICENSE-3RD-PARTY.md, sbom.cdx.json and sbom.spdx.json
+	$(LICENSEGEN)
+
+sbom-check: ## Fail if the SBOM files are stale
+	$(LICENSEGEN) -check
 
 gen: controller-gen ## Generate code using controller-gen
 	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./..."
