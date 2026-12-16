@@ -5,7 +5,7 @@ Manual end-to-end tests for **service**, **ingress**, and **auth** patch behavio
 ## Prerequisites
 
 - OrbStack (or any k3s/k8s) with `kubectl` context working
-- Go 1.26+ and repo tooling (`make` installs kustomize if missing)
+- Go 1.27.5+ and repo tooling (`make` installs kustomize if missing)
 - Pull access to `ghcr.io/datasance/*` component images (see `config/cr/local/controlplane.yaml`)
 
 Verify cluster:

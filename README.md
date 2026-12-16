@@ -8,7 +8,7 @@ audience: operator
 
 [![CI](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/ci.yml)
 [![Release](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/release.yml/badge.svg)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/release.yml)
-[![Go](https://img.shields.io/badge/Go-1.26.11-blue.svg)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.27.5-blue.svg)](https://go.dev/)
 [![License](https://img.shields.io/badge/License-EPL--2.0-blue.svg)](https://github.com/eclipse-iofog/iofog-operator/blob/develop/LICENSE)
 [![govulncheck](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/govulncheck.yml/badge.svg)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/govulncheck.yml)
 
