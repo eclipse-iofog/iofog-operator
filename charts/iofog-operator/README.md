@@ -1,15 +1,23 @@
-# ioFog Operator Helm chart
+---
+title: Operator Helm chart
+description: Install the operator and one ControlPlane with the Helm chart. Values, validation rules, install, upgrade and uninstall.
+audience: operator
+---
 
-Deploys the **ioFog operator** and a **ControlPlane**. The operator reconciles that ControlPlane into Controller, Router, NATS, Services, Secrets, and an Ingress when the controller Service is ClusterIP.
+# Operator Helm chart
+
+<!-- docs-lint-disable-file N1: the chart is stamped per build flavour; the mirror table and the verify commands name both CRD groups. -->
+
+Deploys the **operator** and a **ControlPlane**. The operator reconciles that ControlPlane into Controller, Router, NATS, Services, Secrets, and an Ingress when the controller Service is ClusterIP.
 
 Published charts are stamped per mirror at package time: CRD group, default ControlPlane name, and image tags. Install from your mirror. `values.yaml` is the Helm contract. [`marketplace-values.yaml`](marketplace-values.yaml) is the marketplace form (`x-form-schemas`) and is not a second `-f` file.
 
 | Mirror | Helm repo | CRD group | ControlPlane name when `name` is empty |
 |--------|-----------|-----------|----------------------------------------|
-| Datasance PoT | `https://datasance.github.io/iofog-operator` | `datasance.com` | `pot` |
+| Datasance | `https://datasance.github.io/iofog-operator` | `datasance.com` | `pot` |
 | Eclipse ioFog | `https://eclipse-iofog.github.io/iofog-operator` | `iofog.org` | `iofog` |
 
-> **Migrating from [Datasance/helm](https://github.com/Datasance/helm)?** That chart is deprecated. v3.8 is greenfield — see [CHANGELOG.md](../../CHANGELOG.md).
+> **Note:** The standalone [Datasance/helm](https://github.com/Datasance/helm) chart (`pot`) is deprecated. v3.8.0 was a greenfield release: uninstall a v3.7 operator and its CRDs before you install this chart. See [CHANGELOG.md](../../CHANGELOG.md).
 
 ## Prerequisites
 
@@ -21,29 +29,27 @@ Published charts are stamped per mirror at package time: CRD group, default Cont
 ## Install
 
 ```bash
-helm repo add iofog-operator https://datasance.github.io/iofog-operator   # or the Eclipse URL
+helm repo add iofog-operator https://eclipse-iofog.github.io/iofog-operator   # or the Datasance URL
 helm repo update
-helm install pot iofog-operator/iofog-operator \
+helm install iofog iofog-operator/iofog-operator \
   --namespace iofog-system --create-namespace \
-  --version <VERSION> \
+  --version {{OPERATOR_CHART_VERSION}} \
   --set auth.bootstrap.password='ReplaceMe1!x'
 ```
 
-The bootstrap password needs at least **12 characters**, one **uppercase** letter, and one **special** character. To keep it out of the Helm release, create a Secret and set `auth.bootstrap.passwordSecretRef` instead of `password`.
+The bootstrap password needs at least **12 characters**, one **uppercase** letter and one **special** character. The chart fails the render otherwise. To keep it out of the Helm release, create a Secret and set `auth.bootstrap.passwordSecretRef` instead of `password`.
 
 `name` overrides the ControlPlane resource name. Leave it empty to use `pot` or `iofog` for the mirror you installed. The Helm release name does not set that name.
 
 ```bash
-helm show values iofog-operator/iofog-operator --version <VERSION> > my-values.yaml
-helm upgrade pot iofog-operator/iofog-operator \
+helm show values iofog-operator/iofog-operator --version {{OPERATOR_CHART_VERSION}} > my-values.yaml
+helm upgrade iofog iofog-operator/iofog-operator \
   --namespace iofog-system \
-  --version <VERSION> \
+  --version {{OPERATOR_CHART_VERSION}} \
   -f my-values.yaml
 ```
 
-Marketplace form for the same defaults: `marketplace-values.yaml` on the chart repository site (`marketplace-values-<VERSION>.yaml` for one version).
-
-**v3.8 is greenfield.** Uninstall a v3.7 operator and its CRDs before installing this chart.
+The chart repository site also serves `values-<version>.yaml`, and the marketplace form as `marketplace-values.yaml` and `marketplace-values-<version>.yaml`.
 
 ## Values
 
@@ -135,14 +141,14 @@ Defaults: audit on, retention 14 days, cleanup every 24 hours, capture IP on. `c
 
 ```bash
 kubectl get pods -n iofog-system
-kubectl get controlplanes.datasance.com -n iofog-system    # Datasance
-# kubectl get controlplanes.iofog.org -n iofog-system     # Eclipse
+kubectl get controlplanes.iofog.org -n iofog-system        # Eclipse ioFog
+# kubectl get controlplanes.datasance.com -n iofog-system # Datasance
 ```
 
 ## Uninstall
 
 ```bash
-helm uninstall pot -n iofog-system
+helm uninstall iofog -n iofog-system
 kubectl delete controlplanes --all -n iofog-system
 # Remove the CRD only when no ControlPlane remains in the cluster:
 kubectl delete crd controlplanes.datasance.com    # or controlplanes.iofog.org

@@ -8,12 +8,12 @@ endif
 export PATH := $(GOBIN):$(PATH)
 
 # golangci-lint - pinned version; override with GOLANGCI_LINT_VERSION=vX.Y.Z
-GOLANGCI_LINT_VERSION ?= v2.12.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 GOLANGCI_LINT         := $(GOBIN)/golangci-lint
 
 # Security tooling - gosec runs outside golangci-lint (edgelet / go-sdk pattern)
-GOVULNCHECK_VERSION ?= v1.1.4
-GOSEC_VERSION       ?= v2.22.2
+GOVULNCHECK_VERSION ?= v1.11.0
+GOSEC_VERSION       ?= v2.30.0
 GOSEC_SCOPE         := ./...
 
 VERSION = $(shell grep "^version:" PROJECT | head -1 | sed 's/^version: *//' | tr -d '"' | tr -d ' ')
@@ -28,9 +28,9 @@ OPERATOR_COMPONENT_LABEL_DOMAIN ?= iofog.org
 IMAGE_REGISTRY ?= ghcr.io/eclipse-iofog
 
 # Default component image tags
-CONTROLLER_IMAGE_TAG ?= 3.9.5
-ROUTER_IMAGE_TAG ?= 3.9.5
-NATS_IMAGE_TAG ?= 2.15.3
+CONTROLLER_IMAGE_TAG ?= 3.9.6
+ROUTER_IMAGE_TAG ?= 3.9.6
+NATS_IMAGE_TAG ?= 2.15.4
 
 LDFLAGS += -X $(PREFIX).routerTag=$(ROUTER_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).controllerTag=$(CONTROLLER_IMAGE_TAG)
@@ -45,7 +45,7 @@ GOARGS=-gcflags="all=-N -l"
 endif
 
 # Image URL to use all building/pushing image targets
-VERSION_TAG ?= 3.9.5
+VERSION_TAG ?= 3.9.6
 IMG ?= $(IMAGE_REGISTRY)/operator:$(VERSION_TAG)
 BUNDLE_IMG ?= $(IMAGE_REGISTRY)/operator-bundle:$(VERSION_TAG)
 BUNDLE_PACKAGE ?= iofog-operator
@@ -126,7 +126,7 @@ local-scenarios: ## Run E2E scenarios A, B, C in order (operator must be running
 
 .PHONY: local-deploy-operator
 local-deploy-operator: kustomize create-namespace ## Deploy published operator image (IMG) into TEST_NAMESPACE
-	@test -n "$(IMG)" || (echo "IMG is required, e.g. IMG=ghcr.io/datasance/operator:3.9.5" && exit 1)
+	@test -n "$(IMG)" || (echo "IMG is required, e.g. IMG=ghcr.io/datasance/operator:3.9.6" && exit 1)
 	bash $(LOCAL_SCRIPTS)/deploy-operator.sh
 
 .PHONY: local-e2e-setup
@@ -213,7 +213,18 @@ vulncheck: ## Dependency vulnerability scan (govulncheck + go mod verify)
 	@echo "🔍 Verifying module integrity..."
 	@go mod verify
 
-quality: lint security-code vulncheck ## Full quality gate (lint + gosec + govulncheck)
+quality: lint security-code vulncheck sbom-check ## Full quality gate (lint + gosec + govulncheck + SBOM drift)
+
+# license-gen writes the SBOM files from sbom.json
+LICENSEGEN_VERSION ?= v1.0.0
+LICENSEGEN         := go run github.com/Datasance/license-gen/cmd/license-gen@$(LICENSEGEN_VERSION)
+
+.PHONY: sbom sbom-check
+sbom: ## Regenerate SBOM.md, LICENSE-3RD-PARTY.md, sbom.cdx.json and sbom.spdx.json
+	$(LICENSEGEN)
+
+sbom-check: ## Fail if the SBOM files are stale
+	$(LICENSEGEN) -check
 
 gen: controller-gen ## Generate code using controller-gen
 	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./..."

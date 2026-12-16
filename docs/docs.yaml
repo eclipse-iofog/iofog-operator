@@ -1,0 +1,19 @@
+# Operator reference pages for docs.datasance.com (component docs contract v1,
+# .claude/skills/datasance-docs/references/contract.md). Only listed pages publish.
+# The repo README is the index at /reference/operator/ (locked website URL map).
+# The Helm chart README publishes at /reference/operator/helm/.
+# docs/controlplane/README.md (folder index on GitHub) and docs/helm/ are not published.
+contract: 1
+component: operator
+title: Operator
+index: ../README.md
+sections:
+  - title: Control plane
+    pages:
+      - controlplane/how-it-works.md
+      - controlplane/controlplane-crd.md
+      - controlplane/router-and-nats.md
+      - controlplane/securing-cluster.md
+  - title: Helm chart
+    route: operator/helm
+    index: ../charts/iofog-operator/README.md

@@ -1,81 +1,67 @@
-# ioFog Operator
+---
+title: Operator
+description: The Kubernetes operator that deploys and manages a control plane (Controller, Router, NATS) from a ControlPlane custom resource. Install and docs.
+audience: operator
+---
+
+# Operator
 
 [![CI](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/ci.yml)
 [![Release](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/release.yml/badge.svg)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/release.yml)
-[![Go](https://img.shields.io/badge/Go-1.26.11-blue.svg)](https://go.dev/)
-[![License](https://img.shields.io/badge/License-EPL--2.0-blue.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.27.5-blue.svg)](https://go.dev/)
+[![License](https://img.shields.io/badge/License-EPL--2.0-blue.svg)](https://github.com/eclipse-iofog/iofog-operator/blob/develop/LICENSE)
 [![govulncheck](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/govulncheck.yml/badge.svg)](https://github.com/eclipse-iofog/iofog-operator/actions/workflows/govulncheck.yml)
 
-[![Container (Eclipse)](https://img.shields.io/badge/ghcr.io-eclipse--iofog%2Foperator-2496ED?style=flat&logo=docker&logoColor=white)](https://ghcr.io/eclipse-iofog/operator)
-[![Container (Datasance)](https://img.shields.io/badge/ghcr.io-datasance%2Foperator-2496ED?style=flat&logo=docker&logoColor=white)](https://ghcr.io/datasance/operator)
-[![Helm (Eclipse)](https://img.shields.io/badge/Helm-eclipse--iofog%2Fiofog--operator-0f1689?style=flat&logo=helm&logoColor=white)](https://eclipse-iofog.github.io/iofog-operator)
-[![Helm (Datasance)](https://img.shields.io/badge/Helm-datasance%2Fiofog--operator-0f1689?style=flat&logo=helm&logoColor=white)](https://datasance.github.io/iofog-operator)
+<!-- docs-lint-disable-file N1: this repo builds two flavours from one tree; the registry, CRD API group and Helm index come from the flavour (CI variables), so the mirror tables name both. -->
 
-**Upstream:** [eclipse-iofog/iofog-operator](https://github.com/eclipse-iofog/iofog-operator) · **Datasance mirror:** [Datasance/iofog-operator](https://github.com/Datasance/iofog-operator)
+The operator is a Kubernetes controller for Eclipse ioFog control planes. It watches `ControlPlane` custom resources and deploys the Controller, the Router, NATS and the cluster resources they need. It does not deploy applications. Create those with the CLI, the Controller REST API or the Go SDK once the control plane is ready.
 
-Kubernetes operator for **Eclipse ioFog** and **Datasance PoT** control planes. It reconciles `ControlPlane` custom resources to deploy Controller, Router, NATS, and related cluster resources. Application workloads are deployed via potctl, iofogctl, or the ioFog Go SDK - not through this operator.
+**Upstream:** [eclipse-iofog/iofog-operator](https://github.com/eclipse-iofog/iofog-operator). **Mirror:** [Datasance/iofog-operator](https://github.com/Datasance/iofog-operator).
 
-## Container images
+## Mirrors and flavours
 
-Identical git tree; registry, CRD API group, and Helm index URL differ by mirror CI variables only.
+Both mirrors build from the same git tree. CI variables select the container registry, the CRD API group, the Helm index and the default ControlPlane name.
 
-| Mirror | Operator image | OLM bundle image |
-|--------|----------------|------------------|
-| Eclipse ioFog (upstream) | `ghcr.io/eclipse-iofog/operator` | `ghcr.io/eclipse-iofog/operator-bundle` |
-| Datasance (PoT-facing) | `ghcr.io/datasance/operator` | `ghcr.io/datasance/operator-bundle` |
+| Mirror | Operator image | OLM bundle image | CRD API group | Helm repository |
+| --- | --- | --- | --- | --- |
+| Eclipse ioFog (upstream) | `ghcr.io/eclipse-iofog/operator` | `ghcr.io/eclipse-iofog/operator-bundle` | `iofog.org/v3` | `https://eclipse-iofog.github.io/iofog-operator` |
+| Datasance | `ghcr.io/datasance/operator` | `ghcr.io/datasance/operator-bundle` | `datasance.com/v3` | `https://datasance.github.io/iofog-operator` |
 
-Release tags use the semver without a `v` prefix (e.g. `:3.8.3-rc.1`). Images, manifest tarballs, OLM bundles, and Helm charts publish on **`v*` tags** from each mirror's `release.yml`.
+`kind: ControlPlane` and every `spec` field are the same in both. Replace the API group in the examples if you use the other mirror.
 
-## Dual-mirror workflow
-
-1. Develop on **`Datasance/iofog-operator`** branch **`develop`** (or feature branches `operator/<plan>-<topic>`).
-2. Open PR to **`eclipse-iofog/iofog-operator`** **`develop`**.
-3. CI runs on `develop` and PRs - **no GHCR push** on branch builds.
-4. After merge, tag identical **`v*`** releases on both remotes; **`release.yml`** publishes images, manifest tarballs, OLM bundle, and Helm chart.
-
-See [CONTRIBUTING](CONTRIBUTING) for CI repository variables and contributor workflow.
+Release tags are `v<version>`. Image tags use the version without the `v`. A `v*` tag on each mirror runs `release.yml`, which publishes the images, the manifest tarballs, the OLM bundle and the Helm chart. Branch builds never push images.
 
 ## Prerequisites
 
 | Tool | Version |
-|------|---------|
-| Kubernetes | **1.22+** |
-| Go | **1.26.11** (see `go.mod`) |
-| Helm | **3.x** (for Helm install) |
+| --- | --- |
+| Kubernetes | 1.22 or later <!-- TODO(verify): the OLM bundle sets minKubeVersion 1.18.0 (bundle/manifests/iofog-operator.clusterserviceversion.yaml). Confirm the supported minimum and align both. --> |
+| Helm | 3.x, for the Helm install |
+| Go | The version in `go.mod`, to build from source |
 
-## Greenfield release (v3.8)
+> **Note:** v3.8.0 was a greenfield release. There is no in-place upgrade from v3.7 or earlier. Uninstall the old operator and its CRDs first. The v3.8 operator manages only `ControlPlane` resources; the Application CRD and the old auth fields were removed in v3.8.0.
 
-**v3.8.0 is a greenfield release.** There is no in-place upgrade path from v3.7. Uninstall the legacy operator and CRDs before installing v3.8. The v3.8 operator manages **ControlPlane** resources only; the Application CRD and legacy auth fields are removed.
-
-## Installation
-
-Choose the channel that matches your fleet - Eclipse (`iofog.org/v3`) or Datasance (`datasance.com/v3`). Artifacts are published to GitHub Releases and mirror-specific registries on `v*` tags.
+## Install
 
 ### Helm (recommended)
 
-Helm charts are published to each mirror's gh-pages index. The legacy standalone repo [Datasance/helm](https://github.com/Datasance/helm) (`datasance.github.io/helm`, chart `pot`) is **deprecated** - use the URLs below instead.
-
-| Mirror | `helm repo add` URL |
-|--------|---------------------|
-| Eclipse ioFog | `https://eclipse-iofog.github.io/iofog-operator` |
-| Datasance | `https://datasance.github.io/iofog-operator` |
+Each mirror publishes the chart to its own Helm repository (see the table above). The chart installs the operator, the CRD and one ControlPlane. Values, validation and upgrade notes are in the [Helm chart README](charts/iofog-operator/README.md).
 
 ```bash
-# Eclipse example - use datasance.github.io URL for the Datasance mirror
 helm repo add iofog-operator https://eclipse-iofog.github.io/iofog-operator
 helm repo update
 helm install iofog-operator iofog-operator/iofog-operator \
   --namespace iofog-system --create-namespace \
-  --version 3.9.5 \
+  --version {{OPERATOR_CHART_VERSION}} \
   --set auth.bootstrap.password='ReplaceMe1!x'
 ```
 
 ### Manifest tarballs
 
-GitHub Releases attach flavor-specific tarballs: `manifests-iofog-<version>.tar.gz` and `manifests-datasance-<version>.tar.gz`.
+Each GitHub release has two tarballs, one per flavour: `manifests-iofog-<version>.tar.gz` and `manifests-datasance-<version>.tar.gz`.
 
 ```bash
-VERSION=3.9.5
+VERSION={{OPERATOR_CHART_VERSION}}
 FLAVOR=iofog   # or datasance
 
 curl -fsSL -o manifests.tar.gz \
@@ -85,40 +71,51 @@ kubectl apply -f "manifests-${FLAVOR}-${VERSION}/crds/"
 kubectl apply -f "manifests-${FLAVOR}-${VERSION}/operator/install.yaml"
 ```
 
-Adapt and apply `manifests-*/samples/controlplane.yaml` for your cluster.
-
-## ControlPlane documentation
-
-Detailed CR reference, defaults, and TLS/security guides: [docs/controlplane/](docs/controlplane/README.md).
+Then edit `manifests-*/samples/controlplane.yaml` for your cluster and apply it.
 
 ### OLM
 
-OLM bundles are published as container images (`operator-bundle:<version>`). Package **`iofog-operator`**, channel **`stable`**.
+The OLM bundle is a container image, `operator-bundle:<version>`. The package is `iofog-operator` and the channel is `stable`. The cluster needs the Operator Lifecycle Manager.
 
 ```bash
-# Cluster must have OLM installed (Operator Lifecycle Manager)
-VERSION=3.9.5
+VERSION={{OPERATOR_CHART_VERSION}}
 REGISTRY=ghcr.io/eclipse-iofog   # or ghcr.io/datasance
 
 operator-sdk run bundle "${REGISTRY}/operator-bundle:${VERSION}" \
   --namespace iofog-system --timeout 5m
 ```
 
-For catalog-based installs, index the bundle image from your mirror registry into an `OperatorGroup`-scoped catalog source.
+For a catalog-based install, add the bundle image to a catalog source in your registry.
 
-## Local development
+## Documentation
+
+| Page | What it covers |
+| --- | --- |
+| [How the operator works](docs/controlplane/how-it-works.md) | The operator process, the status conditions and the Controller reconcile path: Deployment, Secrets, login, router and NATS hub registration |
+| [ControlPlane CRD reference](docs/controlplane/controlplane-crd.md) | Every `spec` and `status` field, operator defaults, the Kubernetes objects created and the CR field to environment variable mapping |
+| [Router and NATS](docs/controlplane/router-and-nats.md) | How the operator builds the Router Deployment and the NATS StatefulSet, their certificates and configuration files, and how it registers them with the Controller |
+| [Securing the cluster](docs/controlplane/securing-cluster.md) | Controller HTTPS (pod TLS Secret or Ingress), Router and NATS certificates, bring-your-own CA, CA import into the Controller and cert-manager examples |
+| [Helm chart](charts/iofog-operator/README.md) | Chart values, validation rules, install, upgrade and uninstall |
+
+Sample ControlPlane manifests:
+
+- [`config/cr/controlplane.yaml`](config/cr/controlplane.yaml): annotated sample
+- [`config/cr/local/controlplane.yaml`](config/cr/local/controlplane.yaml): local development
+- [`apis/controlplanes/v3/testdata/controlplane-ref.yaml`](apis/controlplanes/v3/testdata/controlplane-ref.yaml): the reference used in tests
+
+## Contributing
+
+Work on the `develop` branch of the mirror (feature branches `operator/<plan>-<topic>`) and open a pull request to `eclipse-iofog/iofog-operator` `develop`. After the merge, the same `v*` tag goes on both mirrors. [CONTRIBUTING](CONTRIBUTING) lists the CI repository variables.
 
 ```bash
-make quality    # lint + gosec + govulncheck
+make quality    # lint, gosec and govulncheck
 make build
 make test
 make run        # off-cluster; uses KUBECONFIG and WATCH_NAMESPACE
 ```
 
-**Local E2E** (reconcile hot-path): see [hack/local/README.md](hack/local/README.md) for the OrbStack/k3s checklist (`make local-e2e-setup`, `make run`, `make local-scenarios`).
-
-Run `make help` for all targets (manifest generation, bundle, release tarballs).
+For the local end-to-end checks of the reconcile path on OrbStack or k3s, see [hack/local/README.md](hack/local/README.md) (`make local-e2e-setup`, `make run`, `make local-scenarios`). `make help` lists every target, including manifest generation, the bundle and the release tarballs.
 
 ## License
 
-Eclipse Public License 2.0 - see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Eclipse Public License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

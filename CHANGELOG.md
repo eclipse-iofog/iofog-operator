@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [3.9.6] - 2026-12-17
+
+### Added
+
+- **SBOM** - `make sbom` writes `SBOM.md`, `LICENSE-3RD-PARTY.md`, `sbom.cdx.json` (CycloneDX 1.6) and `sbom.spdx.json` (SPDX 2.3) from `sbom.json` with license-gen v1.0.0. CI runs `make sbom-check`, which fails when the files are stale.
+
+### Changed
+
+- **Operator release** - Helm chart `version` / `appVersion`, operator image tag, `VERSION_TAG`, OLM bundle and the Helm deprecation note are **3.9.6**.
+- **Default component image tags** - controller and router **3.9.6**; NATS **2.15.4** (Makefile `LDFLAGS`, Helm `values.yaml` / `marketplace-values.yaml`, sample CRs, testdata, OLM bundle CSV, `hack/package-helm.sh`).
+- **Builder image** - the `Dockerfile` builder is now `golang:1.27.5-alpine3.25`, pinned by digest. The UBI9 minimal 9.8 runtime digest is already the latest.
+- **Quality tooling** - golangci-lint **v2.16.0**, gosec **v2.30.0** and govulncheck **v1.11.0**; the earlier pins do not support Go 1.27.
+- **iofog-go-sdk** - bumped to **`github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.6`**.
+- **Docs** - the README, `docs/controlplane/` and the Helm chart README carry front matter and a `docs/docs.yaml` manifest for the docs site. `docs/controlplane/operator.md` is now `how-it-works.md`. Install commands use a version variable instead of a typed version.
+
+### Fixed
+
+- **Docs** - the CRD reference said the DB credentials Secret is created once; the operator updates it on every pass. It also listed default ports for `ingresses.router`; the operator registers those ports as written. All `spec.auth`, `spec.vault` and `ingresses.nats` sub-fields are now listed.
+
+### Security
+
+- **Go 1.27.5** minimum (see `go.mod`). CI, the govulncheck workflow and the release workflow use the same toolchain. Clears the standard library findings [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037), [GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039), [GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049), [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052). GO-2026-7051 also affects `golang.org/x/net`; see the next entry.
+- **`golang.org/x/net`** - indirect dependency bumped to **v0.64.0** (from v0.62.0), which also moves **`golang.org/x/sync` v0.25.0**, **`golang.org/x/sys` v0.50.0**, **`golang.org/x/term` v0.48.0** and **`golang.org/x/text` v0.44.0**. Clears the `golang.org/x/net` part of [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
+
 ## [3.9.5] - 2026-11-19
 
 ### Changed
@@ -304,12 +330,15 @@ See [README.md](README.md) for install examples and dual-mirror workflow.
 - Consolidate usage of iofog client and reorganize controller reconciliation
 - Removes all references to Connector
 
-[Unreleased]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.2...HEAD
+[Unreleased]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.6...HEAD
+[3.9.6]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.5...v3.9.6
+[3.9.5]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.4...v3.9.5
+[3.9.4]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.3...v3.9.4
+[3.9.3]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.2...v3.9.3
 [3.9.2]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.1...v3.9.2
 [3.9.1]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.0...v3.9.1
 [3.9.0]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.9.0-rc.1...v3.9.0
 [3.9.0-rc.1]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.8.3-rc.2...v3.9.0-rc.1
-[3.8.3-rc.2]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.8.3-rc.1...v3.8.3-rc.2
 [3.8.3-rc.2]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.8.3-rc.1...v3.8.3-rc.2
 [3.8.3-rc.1]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.8.2...v3.8.3-rc.1
 [3.8.2]: https://github.com/eclipse-iofog/iofog-operator/compare/v3.8.1...v3.8.2
