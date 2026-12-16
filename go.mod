@@ -1,6 +1,6 @@
 module github.com/eclipse-iofog/iofog-operator/v3
 
-go 1.26.11
+go 1.27.5
 
 require (
 	github.com/eclipse-iofog/iofog-go-sdk/v3 v3.9.5

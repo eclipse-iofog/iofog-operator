@@ -8,12 +8,12 @@ endif
 export PATH := $(GOBIN):$(PATH)
 
 # golangci-lint - pinned version; override with GOLANGCI_LINT_VERSION=vX.Y.Z
-GOLANGCI_LINT_VERSION ?= v2.12.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 GOLANGCI_LINT         := $(GOBIN)/golangci-lint
 
 # Security tooling - gosec runs outside golangci-lint (edgelet / go-sdk pattern)
-GOVULNCHECK_VERSION ?= v1.1.4
-GOSEC_VERSION       ?= v2.22.2
+GOVULNCHECK_VERSION ?= v1.11.0
+GOSEC_VERSION       ?= v2.30.0
 GOSEC_SCOPE         := ./...
 
 VERSION = $(shell grep "^version:" PROJECT | head -1 | sed 's/^version: *//' | tr -d '"' | tr -d ' ')

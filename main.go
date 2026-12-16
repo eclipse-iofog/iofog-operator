@@ -69,11 +69,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err = (&controlplanescontroller.ControlPlaneReconciler{
+	reconciler := &controlplanescontroller.ControlPlaneReconciler{
 		Client: mgr.GetClient(),
 		Log:    ctrl.Log.WithName("controllers").WithName("ControlPlane"),
 		Scheme: mgr.GetScheme(),
-	}).SetupWithManager(mgr); err != nil {
+	}
+	if err = reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ControlPlane")
 		os.Exit(1)
 	}

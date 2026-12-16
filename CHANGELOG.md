@@ -9,11 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Builder image** - the `Dockerfile` builder is now `golang:1.27.5-alpine3.25`, pinned by digest.
+- **Quality tooling** - golangci-lint **v2.16.0**, gosec **v2.30.0** and govulncheck **v1.11.0**; the earlier pins do not support Go 1.27.
 - **Docs** - the README, `docs/controlplane/` and the Helm chart README carry front matter and a `docs/docs.yaml` manifest for the docs site. `docs/controlplane/operator.md` is now `how-it-works.md`. Install commands use a version variable instead of a typed version.
 
 ### Fixed
 
 - **Docs** - the CRD reference said the DB credentials Secret is created once; the operator updates it on every pass. It also listed default ports for `ingresses.router`; the operator registers those ports as written. All `spec.auth`, `spec.vault` and `ingresses.nats` sub-fields are now listed.
+
+### Security
+
+- **Go 1.27.5** minimum (see `go.mod`). CI, the govulncheck workflow and the release workflow use the same toolchain. Clears the standard library findings [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037), [GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039), [GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049), [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052). GO-2026-7051 also affects `golang.org/x/net`, which is bumped separately.
 
 ## [3.9.5] - 2026-11-19
 
