@@ -76,6 +76,9 @@ jobs:
       - name: Run unit tests
         run: go test ./... -count=1
 
+      - name: SBOM drift check
+        run: make sbom-check
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

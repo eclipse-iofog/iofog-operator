@@ -1,0 +1,31 @@
+{
+  "subject": {
+    "name": "iofog-operator",
+    "purl": "pkg:golang/github.com/eclipse-iofog/iofog-operator/v3",
+    "license": "EPL-2.0",
+    "note": "Source tree of the operator. This document does not describe one build."
+  },
+  "namespace": "https://github.com/eclipse-iofog/iofog-operator/sbom/",
+  "propPrefix": "iofog-operator:",
+  "go": [{
+    "dir": "",
+    "required": [
+      {"name": "linux-amd64", "env": ["GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0"], "pkgs": ["."]},
+      {"name": "linux-arm64", "env": ["GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0"], "pkgs": ["."]}
+    ],
+    "tests": [
+      {"name": "test", "env": ["GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0"], "pkgs": ["./..."], "test": true, "allowErrors": true}
+    ]
+  }],
+  "text": {
+    "intro": [
+      "This file describes the **source tree** of the operator: which Go modules its binary compiles, at which versions, under which licenses.",
+      "`sbom.cdx.json` and `sbom.spdx.json` list required and optional components that have a version. They omit excluded modules, which nothing here compiles. Those stay in the inventory below. This file does not describe the container image or its base image."
+    ],
+    "scopes": {
+      "required": "Compiled into the operator binary on a platform the image ships (linux/amd64, linux/arm64)",
+      "optional": "Compiled into tests only",
+      "excluded": "Present in `go list -m all` and compiled into nothing here"
+    }
+  }
+}

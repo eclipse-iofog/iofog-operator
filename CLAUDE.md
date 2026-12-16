@@ -27,6 +27,7 @@ hack/local/                 local end-to-end scripts (OrbStack or k3s)
 ## Rules
 
 - Branch from `develop` (feature branches `operator/<plan>-<topic>`); pull requests target `develop`.
+- After changing `go.mod` or `go.sum`, run `make sbom` and commit the four SBOM files; CI runs `make sbom-check`.
 - API type changes need regenerated deepcopy and CRDs for both flavours, committed together. CI fails on drift.
 - Changes to reconcile behaviour need a scenario in `hack/local` or a unit test for the failure path.
 - Keep the Helm chart, OLM bundle and kustomize config consistent when defaults change.
