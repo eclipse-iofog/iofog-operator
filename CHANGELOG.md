@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Release SBOMs and signatures** - the operator image gets a BuildKit SBOM and SLSA provenance attestation. The operator and bundle images are signed with keyless cosign. The GitHub release attaches `iofog-operator-<version>.cdx.json`, `iofog-operator-<version>.spdx.json` and `LICENSE-3RD-PARTY.md` from license-gen. Verify an image with `cosign verify <image>@<digest> --certificate-identity-regexp '^https://github.com/<owner>/iofog-operator/' --certificate-oidc-issuer https://token.actions.githubusercontent.com`.
+
 ### Fixed
 
 - `make vulncheck` and `make security-code` now install the pinned govulncheck (v1.11.0) and gosec (v2.30.0) on every run, so both are always built with the Go in use. A copy left over from an older Go could not load Go 1.27 packages. `make lint` reinstalls golangci-lint when the binary is not v2.16.0. `controller-gen` v0.17.3 is installed with the current Go on every run instead of reusing any copy on PATH.
