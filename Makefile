@@ -180,11 +180,13 @@ gen-check: gen manifests-all ## Verify committed CRDs match dual-flavor CRD outp
 fmt: ## Run gofmt against code
 	@gofmt -s -w .
 
+.PHONY: $(GOLANGCI_LINT)
 $(GOLANGCI_LINT):
-	@echo "⬇️  Installing golangci-lint $(GOLANGCI_LINT_VERSION) → $(GOBIN)..."
-	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
-		| sh -s -- -b $(GOBIN) $(GOLANGCI_LINT_VERSION)
-	@echo "✓ golangci-lint $(GOLANGCI_LINT_VERSION) installed"
+	@if [ "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" != "$(GOLANGCI_LINT_VERSION:v%=%)" ]; then \
+		echo "Installing golangci-lint $(GOLANGCI_LINT_VERSION) -> $(GOBIN)..."; \
+		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
+			| sh -s -- -b $(GOBIN) $(GOLANGCI_LINT_VERSION); \
+	fi
 
 .PHONY: install-lint
 install-lint: $(GOLANGCI_LINT) ## Install golangci-lint (pinned to GOLANGCI_LINT_VERSION)
@@ -197,18 +199,14 @@ lint: $(GOLANGCI_LINT) ## Run linters (auto-installs golangci-lint if needed)
 .PHONY: security-code vulncheck quality
 security-code: ## Static Go security analysis (gosec; not in golangci-lint)
 	@echo "🔍 Running Go static security analysis..."
-	@if ! command -v gosec >/dev/null 2>&1; then \
-		echo "⬇️  Installing gosec $(GOSEC_VERSION)..."; \
-		go install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION); \
-	fi
+	@echo "Installing gosec $(GOSEC_VERSION) with $$(go env GOVERSION)..."
+	@go install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION)
 	@gosec -exclude=G101 -exclude-generated $(GOSEC_SCOPE)
 
 vulncheck: ## Dependency vulnerability scan (govulncheck + go mod verify)
 	@echo "🔐 Running govulncheck..."
-	@if ! command -v govulncheck >/dev/null 2>&1; then \
-		echo "⬇️  Installing govulncheck $(GOVULNCHECK_VERSION)..."; \
-		go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION); \
-	fi
+	@echo "Installing govulncheck $(GOVULNCHECK_VERSION) with $$(go env GOVERSION)..."
+	@go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 	@govulncheck ./...
 	@echo "🔍 Verifying module integrity..."
 	@go mod verify
@@ -265,16 +263,11 @@ ifeq (, $(shell which kubectl))
 	}
 endif
 
-controller-gen: ## Install controller-gen
-ifeq (, $(shell which controller-gen))
-	@{ \
-	set -e ;\
-	go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.3 ;\
-	}
-CONTROLLER_GEN=$(GOBIN)/controller-gen
-else
-CONTROLLER_GEN=$(shell which controller-gen)
-endif
+CONTROLLER_GEN := $(GOBIN)/controller-gen
+
+.PHONY: controller-gen
+controller-gen: ## Install controller-gen v0.17.3, built with the current Go
+	@go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.3
 
 kustomize: ## Install kustomize
 ifeq (, $(shell which kustomize))
