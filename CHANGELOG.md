@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Release SBOMs and signatures** - the operator image gets a BuildKit SBOM and SLSA provenance attestation. The operator and bundle images are signed with keyless cosign. The GitHub release attaches `iofog-operator-<version>.cdx.json`, `iofog-operator-<version>.spdx.json` and `LICENSE-3RD-PARTY.md` from license-gen. Verify an image with `cosign verify <image>@<digest> --certificate-identity-regexp '^https://github.com/<owner>/iofog-operator/' --certificate-oidc-issuer https://token.actions.githubusercontent.com`.
+
 ## [3.9.6] - 2026-12-17
 
 ### Added
