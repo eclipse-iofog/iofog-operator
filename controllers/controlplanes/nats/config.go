@@ -34,6 +34,13 @@ const (
 	ServerServiceName   = "nats-server"
 )
 
+// ResolverAllowDeleteEnv is the hub container env var that sets resolver allow_delete in
+// server.conf. nats-server can't reload a change to allow_delete, and every hub pod mounts
+// the same ConfigMap. Taking the value from the pod template means a change rolls the
+// StatefulSet one pod at a time; a literal value in the ConfigMap would make every pod's
+// wrapper restart nats-server at the same moment.
+const ResolverAllowDeleteEnv = "NATS_RESOLVER_ALLOW_DELETE"
+
 // JetStream key secret name suffix: nats-jetstream-key-<controlplane-name>
 func JetStreamKeySecretName(controlplaneName string) string {
 	return "nats-jetstream-key-" + controlplaneName
@@ -65,6 +72,8 @@ func ToNatsSize(s string) string {
 // $NATS_CLUSTER_ROUTES$, $NATS_TLS_DIR$, $NATS_CERT_NAME$, $NATS_MQTT_CERT_NAME$,
 // $NATS_LEAF_PORT$, $NATS_LEAF_ADVERTISE$, $NATS_CLUSTER_PORT$, $NATS_MQTT_PORT$, $NATS_JWT_DIR$, $CONTROLLER_NAME$,
 // $MAX_MEMORY_STORE$, $MAX_FILE_STORE$.
+// $NATS_RESOLVER_ALLOW_DELETE is left in the file; nats-server reads it from the container
+// env (see ResolverAllowDeleteEnv).
 const serverConfTemplate = `port: $NATS_SERVER_PORT$
 server_name: $SELFNAME
 pid_file: /home/runner/run/nats.pid
@@ -127,7 +136,7 @@ mqtt: {
 resolver: {
   type: full
   dir: "$NATS_JWT_DIR$"
-  allow_delete: false
+  allow_delete: $NATS_RESOLVER_ALLOW_DELETE
   interval: "2m"
 }
 `

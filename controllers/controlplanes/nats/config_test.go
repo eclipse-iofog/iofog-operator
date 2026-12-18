@@ -55,3 +55,21 @@ func TestBuildServerConf_IncludesLeafAdvertiseWhenSet(t *testing.T) {
 	idxTLS := strings.Index(leafSection, "  tls: {")
 	require.Greater(t, idxTLS, idxAdvertise)
 }
+
+func TestBuildServerConf_ResolverAllowDeleteFromEnv(t *testing.T) {
+	conf := BuildServerConf(ServerConfParams{
+		ServerPort:     DefaultServerPort,
+		HttpPort:       DefaultHttpPort,
+		LeafPort:       DefaultLeafPort,
+		ClusterPort:    DefaultClusterPort,
+		MqttPort:       DefaultMqttPort,
+		ClusterRoutes:  `["nats://nats-0.nats-headless:6222"]`,
+		JWTDir:         "/home/runner/nats/jwt",
+		ControllerName: "iofog",
+	})
+
+	resolver := conf[strings.Index(conf, "resolver: {"):]
+	require.Contains(t, resolver, "  allow_delete: $"+ResolverAllowDeleteEnv+"\n")
+	// A tombstone keeps a deleted account from coming back; hard_delete removes it.
+	require.NotContains(t, conf, "hard_delete")
+}
