@@ -286,7 +286,7 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `leafnodes.tls` | same site server cert as cluster |
 | `mqtt.port` | 8883 |
 | `mqtt.tls` | `/etc/nats/certs/nats-mqtt-server` (local CA) |
-| `resolver` | `type: full`, `dir: /home/runner/nats/jwt`, interval `2m` |
+| `resolver` | `type: full`, `dir: /home/runner/nats/jwt`, interval `2m`, `allow_delete: $NATS_RESOLVER_ALLOW_DELETE` (no `hard_delete`) |
 
 JWT bundle ConfigMap **`iofog-nats-jwt-bundle`**: one key `<systemAccountPublicKey>.jwt` whose value is the system account JWT from bootstrap. Created if missing; an existing ConfigMap is not replaced on the create path (`AlreadyExists` is ignored).
 
@@ -302,6 +302,9 @@ Relevant container env (fixed by the operator, not CR fields):
 | `NATS_MQTT_CERT_NAME` | `nats-mqtt-server` |
 | `NATS_SYS_USER_CRED_PATH` | `/etc/nats/creds/admin-hub.creds` |
 | `JETSTREAM_KEY` | from Secret key `jsk` |
+| `NATS_RESOLVER_ALLOW_DELETE` | `true` |
+
+**Account deletion:** `allow_delete` comes from env `NATS_RESOLVER_ALLOW_DELETE`, which the operator sets to `true`. With it, NATS accepts an operator-signed delete request on `$SYS.REQ.CLAIMS.DELETE`: it disconnects the account's clients, disables JetStream for it, and keeps the signed claim as `<account>.jwt.deleted`, so an old JWT can't bring the account back. nats-server can't reload a change to `allow_delete`. Because the value lives in the pod template, a change rolls the StatefulSet one pod at a time (highest ordinal first, each pod Ready before the next). Until a pod is replaced, its NATS wrapper logs that the mounted `server.conf` is invalid (the variable is not set in that pod) and keeps running with the loaded config.
 
 **Scale-down:** if the live StatefulSet has more replicas than desired, the operator sets pod annotation `kubectl.kubernetes.io/restartedAt` so NATS restarts and drops removed cluster routes. Scale-up does not add that annotation.
 
