@@ -97,3 +97,6 @@ retract (
 	v3.2.2 // Published accidentally.
 	v3.2.1 // Published accidentally.
 )
+
+// Temporary: RemoveNatsHubPeers is not in a released SDK version yet.
+replace github.com/eclipse-iofog/iofog-go-sdk/v3 => github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261222125847-ba149dbc50e2
