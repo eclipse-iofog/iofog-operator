@@ -309,6 +309,21 @@ Relevant container env (fixed by the operator, not CR fields):
 
 **Scaling:** a replica change updates the routes in `server.conf`. NATS reloads them, so pods that stay are not restarted.
 
+**Scale-down:** the operator removes one pod at a time, highest ordinal first. For each pod it:
+
+1. Lowers the StatefulSet by one and waits until the pod is gone.
+2. Asks the Controller to remove the server from the JetStream cluster (`POST /api/v3/nats/hub/peers/remove`). It repeats the call every 10 seconds until it succeeds.
+3. Deletes the PVC `js-data-nats-<N>`.
+
+The ControlPlane stays **updating** until the last step is done. If it does not finish, the operator log shows the Controller's reason after `Could not remove JetStream peers yet`. Two reasons do not clear by waiting:
+
+- **No JetStream leader:** more servers are gone than JetStream can lose, for example after an earlier scale-down from 5 to 2. Set `spec.replicas.nats` back to the earlier size while the PVCs still exist, wait until the pods are ready, then scale down again.
+- **Name still in use:** an agent runs a NATS server named `nats-<N>`. Remove that agent's NATS server first.
+
+PVCs that an earlier scale-down left behind are removed in the same way on the next pass.
+
+**Scaling down deletes data.** Streams with 3 replicas keep their data on the other servers. A stream with 1 replica that lives on a removed pod is lost. Move such streams or raise their replica count first.
+
 ### Registering the NATS hub
 
 This runs in **controller** reconcile when NATS is enabled, after the default router is registered.

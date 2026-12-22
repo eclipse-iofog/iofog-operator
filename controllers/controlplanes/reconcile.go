@@ -637,9 +637,10 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	namespace := r.cp.Namespace
 	instanceName := r.cp.Name
 	natsLabels := getStandardLabels("nats", instanceName)
-	replicas := r.cp.Spec.Replicas.Nats
-	if replicas < 2 {
-		replicas = 2
+	desiredReplicas := max(r.cp.Spec.Replicas.Nats, 2)
+	replicas, err := r.nextNatsReplicas(ctx, desiredReplicas)
+	if err != nil {
+		return op.ReconcileWithError(err)
 	}
 
 	// Bootstrap from Controller API (GET /api/v3/nats/bootstrap). Controller performs bootstrap; operator only saves secrets (creds come base64 in response).
@@ -866,7 +867,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		return op.ReconcileWithError(err)
 	}
 
-	return op.Continue()
+	return r.finishNatsScaleDown(ctx, controllerPeerRemover{session: iofogClient, tlsConfig: controllerTLS}, replicas, desiredReplicas)
 }
 
 // reconcileNatsTLSSecrets creates missing NATS TLS Secrets and reissues, in place, the server
