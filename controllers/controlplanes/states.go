@@ -32,10 +32,24 @@ func (r *ControlPlaneReconciler) getReconcileFunc(ctx context.Context) (reconcil
 }
 
 func (r *ControlPlaneReconciler) reconcileReady(ctx context.Context) op.Reconciliation {
-	// Do nothing
 	r.log.Info(fmt.Sprintf("reconcileReady() ControlPlane %s", r.cp.Name))
 
-	return op.Reconcile()
+	changed, err := r.natsLoadBalancerAddressChanged(ctx)
+	if err != nil {
+		return op.ReconcileWithError(err)
+	}
+	if !changed {
+		return op.Reconcile()
+	}
+
+	// A full pass reissues the certificates, updates server.conf and registers the new address.
+	r.log.Info(fmt.Sprintf("NATS LoadBalancer address changed for ControlPlane %s; updating", r.cp.Name))
+	r.cp.SetConditionUpdating(nil)
+	if err := r.Status().Update(ctx, &r.cp); err != nil {
+		return op.ReconcileWithError(err)
+	}
+
+	return r.reconcileUpdating(ctx)
 }
 
 func (r *ControlPlaneReconciler) reconcileDeploying(ctx context.Context) op.Reconciliation {

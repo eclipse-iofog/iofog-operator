@@ -13,10 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **TLS on the NATS client port (action needed)** - the hub requires TLS on **4222**, with the `nats-mqtt-server` certificate signed by `default-nats-local-ca`. Clients that connect without TLS are refused. The port is now on the `nats` Service. The operator deletes the `nats-server` Service on upgrade. Clients in the cluster must change `nats://nats-server.<namespace>...:4222` to `tls://nats.<namespace>.svc.cluster.local:4222` and trust the `ca.crt` of that Secret. The monitor port **8222** is only on `nats-headless`. If you created `nats-mqtt-server` yourself, add `127.0.0.1` and `nats.<namespace>.svc.cluster.local` to its names before you upgrade. Without `127.0.0.1` the NATS wrapper can't connect to its own server.
+- **`nats` Service exposes 4222** - with the default type LoadBalancer, the client port is reachable from outside the cluster. TLS and NATS credentials protect it. Restrict it with your firewall or load balancer settings if you don't need it.
+- **NATS scaling without restarts** - hub cluster routes use full pod names (`nats-N.nats-headless.<namespace>.svc.cluster.local`), which the certificate covers with a wildcard. A replica change no longer replaces certificates, and a scale-down no longer restarts the remaining pods. The Kubernetes cluster domain must be `cluster.local`. The NATS StatefulSet rolls once, on the first ControlPlane change after the upgrade, such as new image tags. Use the Controller and NATS images of this release or later. Route TLS errors in the hub logs are expected until every pod has restarted.
+- **Controller Role** - a new Role no longer has `update` and `patch` on the `nats` StatefulSet. The operator does not change a Role that exists.
 - **NATS account deletion** - the hub resolver now has `allow_delete: true` (no `hard_delete`), so the hub accepts operator-signed account delete requests and keeps a tombstone that stops a deleted account from coming back. The value comes from the new container env `NATS_RESOLVER_ALLOW_DELETE`, because nats-server can't reload this setting and all hub pods share one ConfigMap. Upgrading the operator rolls the NATS StatefulSet once, one pod at a time. During the rollout, hub pods not yet replaced log that `server.conf` is invalid and keep running with their loaded config.
+
+### Deprecated
+
+- **`spec.services.natsServer`** - accepted and ignored. The Helm value `services.natsServer` is ignored too.
 
 ### Fixed
 
+- **NATS certificates** - `nats-site-server` and `nats-mqtt-server` are now reissued when the LoadBalancer or ingress address changes. A new LoadBalancer address no longer needs a ControlPlane change. The operator updates the Secrets in place. Before, it deleted and recreated them, so a failed create left hub pods unable to start. Server certificates that you created yourself are no longer replaced.
+- **CA Secrets** - a Router or NATS CA Secret with a PKCS #8 or EC key works. A CA Secret without a usable key now gives a reconcile error. Before, it ended the operator process.
 - `make vulncheck` and `make security-code` now install the pinned govulncheck (v1.11.0) and gosec (v2.30.0) on every run, so both are always built with the Go in use. A copy left over from an older Go could not load Go 1.27 packages. `make lint` reinstalls golangci-lint when the binary is not v2.16.0. `controller-gen` v0.17.3 is installed with the current Go on every run instead of reusing any copy on PATH.
 
 ## [3.9.6] - 2026-12-17

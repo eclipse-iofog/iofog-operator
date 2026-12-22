@@ -100,7 +100,7 @@ helm install ${CONTROL_PLANE_NAME} iofog-operator/iofog-operator \
   -f my-values.yaml</pre>
 
   <h2>LoadBalancer and externalTrafficPolicy</h2>
-  <p>Defaults use <strong>LoadBalancer</strong> for controller, router, and NATS. The NATS internal Service (<code>nats-server</code>) is <strong>ClusterIP</strong>. When <code>externalTrafficPolicy</code> is <code>auto</code>, the operator sets <strong>Local</strong> on LoadBalancer Services and <strong>Cluster</strong> on NodePort.</p>
+  <p>Defaults use <strong>LoadBalancer</strong> for controller, router, and NATS. When <code>externalTrafficPolicy</code> is <code>auto</code>, the operator sets <strong>Local</strong> on LoadBalancer Services and <strong>Cluster</strong> on NodePort.</p>
   <div class="note">
     <p><strong>Local</strong> preserves client source IP and suits many cloud load balancers.</p>
     <p><strong>Cluster</strong> may be required when your cluster networking or LoadBalancer controller does not support <code>Local</code> well — for example Services that stay <code>&lt;pending&gt;</code> or never receive an external address. Set per service in values:</p>

@@ -9,6 +9,7 @@ import (
 	"github.com/eclipse-iofog/iofog-operator/v3/controllers/controlplanes/router"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -16,6 +17,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
 func TestCreateService_PatchesExistingServiceType(t *testing.T) {
@@ -162,47 +164,42 @@ func TestCreateService_PatchesNatsClientServiceAnnotations(t *testing.T) {
 	require.Equal(t, map[string]string{"service.beta.kubernetes.io/aws-load-balancer-type": "nlb"}, updated.Annotations)
 }
 
-func TestNewNatsMicroservice_EmptyServerServiceTypeIsClusterIP(t *testing.T) {
-	ms := newNatsMicroservice(natsMicroserviceConfig{
-		replicas:           2,
-		storageSize:        nats.DefaultStorageSizePVC,
-		jetStreamKeySecret: nats.JetStreamKeySecretName("test-cp"),
-		serviceType:        "LoadBalancer",
-	})
-
-	require.Equal(t, nats.ServerServiceName, ms.services[2].name)
-	require.Equal(t, string(corev1.ServiceTypeClusterIP), ms.services[2].serviceType)
-	require.Empty(t, ms.services[2].trafficPolicy)
-}
-
-func TestCreateService_PatchesNatsServerServiceType(t *testing.T) {
-	existing := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      nats.ServerServiceName,
-			Namespace: "cp-ns",
-		},
-		Spec: corev1.ServiceSpec{
-			Type: corev1.ServiceTypeClusterIP,
-			Ports: []corev1.ServicePort{
-				{Name: "client", Port: int32(nats.DefaultServerPort), TargetPort: intstr.FromInt(nats.DefaultServerPort)},
-				{Name: "monitor", Port: int32(nats.DefaultHttpPort), TargetPort: intstr.FromInt(nats.DefaultHttpPort)},
-			},
-		},
+func TestNewNatsMicroservice_ClientPortOnNatsServiceOnly(t *testing.T) {
+	ports := map[string][]string{}
+	for _, svc := range testNatsMicroservice().services {
+		for _, p := range svc.ports {
+			ports[svc.name] = append(ports[svc.name], p.Name)
+		}
 	}
 
-	r := newServiceTestReconciler(t, existing)
-	ms := newNatsMicroservice(natsMicroserviceConfig{
-		replicas:           2,
-		storageSize:        nats.DefaultStorageSizePVC,
-		jetStreamKeySecret: nats.JetStreamKeySecretName("test-cp"),
-		serverServiceType:  "LoadBalancer",
+	require.Equal(t, map[string][]string{
+		nats.HeadlessServiceName: {"cluster", "leaf", "mqtt", "client", "monitor"},
+		// The monitor port is plain HTTP and must not be on a Service that can be public.
+		nats.ClientServiceName: {"client", "cluster", "leaf", "mqtt"},
+	}, ports)
+}
+
+func TestDeleteNatsServerService(t *testing.T) {
+	key := types.NamespacedName{Namespace: "cp-ns", Name: nats.ServerServiceName}
+	old := &corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace}}
+
+	t.Run("owned by the ControlPlane", func(t *testing.T) {
+		r := newServiceTestReconciler(t)
+		svc := old.DeepCopy()
+		require.NoError(t, controllerutil.SetControllerReference(&r.cp, svc, r.Scheme))
+		require.NoError(t, r.Client.Create(context.Background(), svc))
+
+		require.NoError(t, r.deleteNatsServerService(context.Background()))
+		require.True(t, k8serrors.IsNotFound(r.Client.Get(context.Background(), key, &corev1.Service{})))
+		// Later passes find nothing to delete.
+		require.NoError(t, r.deleteNatsServerService(context.Background()))
 	})
 
-	require.NoError(t, r.createService(context.Background(), ms))
-
-	updated := &corev1.Service{}
-	require.NoError(t, r.Client.Get(context.Background(), types.NamespacedName{Namespace: "cp-ns", Name: nats.ServerServiceName}, updated))
-	require.Equal(t, corev1.ServiceTypeLoadBalancer, updated.Spec.Type)
+	t.Run("not owned by the ControlPlane", func(t *testing.T) {
+		r := newServiceTestReconciler(t, old.DeepCopy())
+		require.NoError(t, r.deleteNatsServerService(context.Background()))
+		require.NoError(t, r.Client.Get(context.Background(), key, &corev1.Service{}))
+	})
 }
 
 func TestCreateService_SkipsUpdateWhenUnchanged(t *testing.T) {

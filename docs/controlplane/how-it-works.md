@@ -24,14 +24,15 @@ Field-by-field CR reference: [ControlPlane CRD](./controlplane-crd.md). Router a
 | Metrics | `--metrics-addr`, default `:8080` |
 | Controllers | One: `ControlPlaneReconciler` |
 
-The reconciler is registered with `For(&ControlPlane{})` only. It does **not** watch Deployments, Secrets, or Services as secondary resources. A reconcile runs when:
+The reconciler watches ControlPlane resources and the LoadBalancer address of the `nats` Service. It does **not** watch Deployments, Secrets, or other Services. A reconcile runs when:
 
 - a ControlPlane is created, updated, or deleted
+- the LoadBalancer address of the `nats` Service changes
 - the reconciler **requeues** itself (LoadBalancer not ready, Controller API not up yet, NATS hub registration retry, and similar)
 
 Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer.
 
-While `status` says **ready**, `reconcileReady` returns immediately and does not recreate workloads. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
+While `status` says **ready**, `reconcileReady` does not recreate workloads. It only checks whether the NATS certificate covers the LoadBalancer address. If not, the status becomes **updating** and the full deploy path runs. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
 
 ## Status machine
 
@@ -81,7 +82,7 @@ All names are in the ControlPlane namespace. Labels include `app.kubernetes.io/n
 | PVC | `controller-sqlite` | When `spec.database.host` is empty |
 | Deployment | `controller` | Always. Updated in place when it already exists |
 
-The Controller Role allows the pod to manage ConfigMaps and Services, read Secrets, get/list/watch StatefulSets, and update/patch the StatefulSet named `nats`. That is how the Controller process (not the operator) can adjust NATS after bootstrap. The operator itself uses the service account installed with the operator manifests.
+The Controller Role allows the pod to manage ConfigMaps and Services, read Secrets, and get/list/watch StatefulSets. The Controller process adjusts NATS after bootstrap through its ConfigMaps and only reads the StatefulSet. The operator itself uses the service account installed with the operator manifests.
 
 The pod runs as UID, GID and fsGroup **10000**. Image pull policy is `Always`. Replicas default to **1** when `spec.replicas.controller` is 0. More than one replica needs an external database; SQLite uses a recreate strategy and a single PVC.
 
