@@ -29,9 +29,10 @@ func NewNatsHeadlessService(namespace string, labels map[string]string) *corev1.
 	}
 }
 
-// NewNatsClientService creates the client-facing Service for NATS (cluster, leaf, mqtt).
+// NewNatsClientService creates the client-facing Service for NATS (client, cluster, leaf, mqtt).
 func NewNatsClientService(namespace string, labels map[string]string, serviceType corev1.ServiceType, annotations map[string]string) *corev1.Service {
 	ports := []corev1.ServicePort{
+		{Name: "client", Port: int32(DefaultServerPort), TargetPort: intstr.FromInt(DefaultServerPort)},
 		{Name: "cluster", Port: int32(DefaultClusterPort), TargetPort: intstr.FromInt(DefaultClusterPort)},
 		{Name: "leaf", Port: int32(DefaultLeafPort), TargetPort: intstr.FromInt(DefaultLeafPort)},
 		{Name: "mqtt", Port: int32(DefaultMqttPort), TargetPort: intstr.FromInt(DefaultMqttPort)},
@@ -45,25 +46,6 @@ func NewNatsClientService(namespace string, labels map[string]string, serviceTyp
 		},
 		Spec: corev1.ServiceSpec{
 			Type:     serviceType,
-			Selector: labels,
-			Ports:    ports,
-		},
-	}
-}
-
-// NewNatsServerService creates the nats-server Service (client and monitor ports only, ClusterIP).
-func NewNatsServerService(namespace string, labels map[string]string) *corev1.Service {
-	ports := []corev1.ServicePort{
-		{Name: "client", Port: int32(DefaultServerPort), TargetPort: intstr.FromInt(DefaultServerPort)},
-		{Name: "monitor", Port: int32(DefaultHttpPort), TargetPort: intstr.FromInt(DefaultHttpPort)},
-	}
-	return &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ServerServiceName,
-			Namespace: namespace,
-			Labels:    labels,
-		},
-		Spec: corev1.ServiceSpec{
 			Selector: labels,
 			Ports:    ports,
 		},

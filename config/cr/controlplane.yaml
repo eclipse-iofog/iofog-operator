@@ -71,9 +71,6 @@ spec:
     nats:
       type: ClusterIP  # or LoadBalancer when using external NATS clients
       annotations: {}
-    natsServer:  # nats-server service (client + monitor ports, non-TLS)
-      type: ClusterIP
-      annotations: {}
   nats:  # optional; when omitted NATS is enabled with defaults
     enabled: true  # set to false to disable NATS and not register a hub
     jetStream:

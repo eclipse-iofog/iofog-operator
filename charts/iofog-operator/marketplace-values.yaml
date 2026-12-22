@@ -94,10 +94,6 @@ services:
       leafPort: 7422
       mqttPort: 8883
       httpPort: 8222
-  natsServer:
-    type: ClusterIP
-    annotations: ""
-    externalTrafficPolicy: "auto"
 
 controller:
   logLevel: info
@@ -463,7 +459,7 @@ x-form-schemas:
       services:
         type: object
         title: Services
-        description: "Controller, Router, and NATS default to LoadBalancer. NATS internal stays ClusterIP."
+        description: "Controller, Router, and NATS default to LoadBalancer."
         properties:
           controller:
             type: object
@@ -672,7 +668,7 @@ x-form-schemas:
           nats:
             type: object
             title: NATS
-            description: "TLS listeners: cluster 6222, leaf 7422, MQTT 8883."
+            description: "TLS listeners: client 4222, cluster 6222, leaf 7422, MQTT 8883."
             properties:
               type:
                 type: string
@@ -774,99 +770,7 @@ x-form-schemas:
                                 description: "Automatic keeps Cluster for NodePort. Ignored for ClusterIP."
                                 enum: ["auto", "Local", "Cluster"]
                                 default: auto
-          natsServer:
-            type: object
-            title: NATS Internal
-            description: "In-cluster client port 4222 and monitor port 8222. These ports are not TLS. Default ClusterIP. An empty type is ClusterIP."
-            properties:
-              type:
-                type: string
-                title: Type
-                enum: ["ClusterIP", "NodePort", "LoadBalancer"]
-                default: ClusterIP
-            required: ["type"]
-            dependencies:
-              type:
-                oneOf:
-                  - properties:
-                      type:
-                        enum: ["ClusterIP"]
-                      advanced:
-                        type: boolean
-                        title: Advanced
-                        description: "Annotations on the nats-server Service. External traffic policy is not used for ClusterIP."
-                        default: false
-                    dependencies:
-                      advanced:
-                        oneOf:
-                          - properties:
-                              advanced:
-                                enum: [false]
-                          - properties:
-                              advanced:
-                                enum: [true]
-                              annotations:
-                                type: string
-                                title: Annotations
-                                description: "One annotation per line, written as key: value. Example: cert-manager.io/cluster-issuer: letsencrypt"
-                                default: ""
-                  - properties:
-                      type:
-                        enum: ["LoadBalancer"]
-                      advanced:
-                        type: boolean
-                        title: Advanced
-                        description: "Service annotations and external traffic policy."
-                        default: false
-                    dependencies:
-                      advanced:
-                        oneOf:
-                          - properties:
-                              advanced:
-                                enum: [false]
-                          - properties:
-                              advanced:
-                                enum: [true]
-                              annotations:
-                                type: string
-                                title: Annotations
-                                description: "One annotation per line, written as key: value. Example: cert-manager.io/cluster-issuer: letsencrypt"
-                                default: ""
-                              externalTrafficPolicy:
-                                type: string
-                                title: External Traffic Policy
-                                description: "Automatic keeps Local."
-                                enum: ["auto", "Local", "Cluster"]
-                                default: auto
-                  - properties:
-                      type:
-                        enum: ["NodePort"]
-                      advanced:
-                        type: boolean
-                        title: Advanced
-                        description: "Service annotations and external traffic policy."
-                        default: false
-                    dependencies:
-                      advanced:
-                        oneOf:
-                          - properties:
-                              advanced:
-                                enum: [false]
-                          - properties:
-                              advanced:
-                                enum: [true]
-                              annotations:
-                                type: string
-                                title: Annotations
-                                description: "One annotation per line, written as key: value. Example: cert-manager.io/cluster-issuer: letsencrypt"
-                                default: ""
-                              externalTrafficPolicy:
-                                type: string
-                                title: External Traffic Policy
-                                description: "Automatic keeps Cluster."
-                                enum: ["auto", "Local", "Cluster"]
-                                default: auto
-        required: ["controller", "router", "nats", "natsServer"]
+        required: ["controller", "router", "nats"]
       controller:
         type: object
         title: Controller
@@ -1291,7 +1195,7 @@ x-form-schemas:
       nats:
         ui:widget: updown
     services:
-      ui:order: ["controller", "router", "nats", "natsServer", "*"]
+      ui:order: ["controller", "router", "nats", "*"]
       controller:
         ui:order: ["type", "advanced", "annotations", "externalTrafficPolicy", "ingress", "*"]
         type:
@@ -1362,22 +1266,6 @@ x-form-schemas:
             ui:widget: updown
           httpPort:
             ui:widget: updown
-        annotations:
-          ui:widget: textarea
-      natsServer:
-        ui:order: ["type", "advanced", "annotations", "externalTrafficPolicy", "*"]
-        type:
-          ui:widget: select
-          ui:enumNames:
-            - "ClusterIP — inside the cluster"
-            - "NodePort"
-            - "LoadBalancer — publishes the non-TLS port"
-        externalTrafficPolicy:
-          ui:widget: select
-          ui:enumNames:
-            - "Automatic"
-            - "Local — keep the client source address"
-            - "Cluster — accept traffic on any node"
         annotations:
           ui:widget: textarea
     controller:

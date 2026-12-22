@@ -62,3 +62,10 @@ func TestCreateStatefulSet_AddsResolverAllowDeleteEnvToExistingNats(t *testing.T
 	require.Equal(t, "true", v)
 	require.NotEqual(t, appsv1.OnDeleteStatefulSetStrategyType, updated.Spec.UpdateStrategy.Type)
 }
+
+func TestNewNatsMicroservice_WrapperTrustsClientPortCA(t *testing.T) {
+	c := testNatsMicroservice().containers[0]
+
+	ca, _ := envValue(c.env, "NATS_CA_PATH")
+	require.Equal(t, "/etc/nats/certs/nats-mqtt-server/ca.crt", ca)
+}

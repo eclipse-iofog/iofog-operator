@@ -87,10 +87,6 @@ services:
       leafPort: 7422
       mqttPort: 8883
       httpPort: 8222
-  natsServer:
-    type: ClusterIP
-    annotations: null
-    externalTrafficPolicy: "auto"
 
 controller:
   logLevel: info

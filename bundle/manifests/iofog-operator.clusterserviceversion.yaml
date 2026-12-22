@@ -95,10 +95,6 @@ metadata:
                 "annotations": {},
                 "type": "ClusterIP"
               },
-              "natsServer": {
-                "annotations": {},
-                "type": "ClusterIP"
-              },
               "router": {
                 "annotations": null,
                 "type": null

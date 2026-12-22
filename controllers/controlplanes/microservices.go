@@ -529,12 +529,6 @@ func newControllerMicroservice(namespace string, cfg *controllerMicroserviceConf
 				APIGroups: []string{"apps"},
 				Resources: []string{"statefulsets"},
 			},
-			{
-				Verbs:         []string{"update", "patch"},
-				APIGroups:     []string{"apps"},
-				Resources:     []string{"statefulsets"},
-				ResourceNames: []string{"nats"},
-			},
 		},
 		imagePullSecret: cfg.imagePullSecret,
 		replicas:        cfg.replicas,
@@ -1183,18 +1177,15 @@ func newRouterMicroservices(cfg routerMicroserviceConfig) []*microservice {
 }
 
 type natsMicroserviceConfig struct {
-	image                       string
-	imagePullSecret             string
-	replicas                    int32
-	storageSize                 string
-	storageClassName            string
-	jetStreamKeySecret          string
-	serviceType                 string
-	serviceAnnotations          map[string]string
-	externalTrafficPolicy       string
-	serverServiceType           string
-	serverServiceAnnotations    map[string]string
-	serverExternalTrafficPolicy string
+	image                 string
+	imagePullSecret       string
+	replicas              int32
+	storageSize           string
+	storageClassName      string
+	jetStreamKeySecret    string
+	serviceType           string
+	serviceAnnotations    map[string]string
+	externalTrafficPolicy string
 }
 
 func newNatsMicroservice(cfg natsMicroserviceConfig) *microservice {
@@ -1206,20 +1197,13 @@ func newNatsMicroservice(cfg natsMicroserviceConfig) *microservice {
 		{Name: "client", Port: int32(nats.DefaultServerPort), TargetPort: intstr.FromInt(nats.DefaultServerPort)},
 		{Name: "monitor", Port: int32(nats.DefaultHttpPort), TargetPort: intstr.FromInt(nats.DefaultHttpPort)},
 	}
-	// Client-facing: cluster, leaf, mqtt (LB/ingress and spec.services.nats apply here).
+	// Client-facing, all TLS (LB/ingress and spec.services.nats apply here). The monitor port is
+	// plain HTTP and shows connection details, so it stays on the headless Service only.
 	clientPorts := []corev1.ServicePort{
+		{Name: "client", Port: int32(nats.DefaultServerPort), TargetPort: intstr.FromInt(nats.DefaultServerPort)},
 		{Name: "cluster", Port: int32(nats.DefaultClusterPort), TargetPort: intstr.FromInt(nats.DefaultClusterPort)},
 		{Name: "leaf", Port: int32(nats.DefaultLeafPort), TargetPort: intstr.FromInt(nats.DefaultLeafPort)},
 		{Name: "mqtt", Port: int32(nats.DefaultMqttPort), TargetPort: intstr.FromInt(nats.DefaultMqttPort)},
-	}
-	// nats-server: client and monitor only. Empty type stays ClusterIP (non-TLS, in-cluster).
-	serverPorts := []corev1.ServicePort{
-		{Name: "client", Port: int32(nats.DefaultServerPort), TargetPort: intstr.FromInt(nats.DefaultServerPort)},
-		{Name: "monitor", Port: int32(nats.DefaultHttpPort), TargetPort: intstr.FromInt(nats.DefaultHttpPort)},
-	}
-	serverType := cfg.serverServiceType
-	if serverType == "" {
-		serverType = string(corev1.ServiceTypeClusterIP)
 	}
 
 	storageQuantity := resource.MustParse(cfg.storageSize)
@@ -1245,7 +1229,6 @@ func newNatsMicroservice(cfg natsMicroserviceConfig) *microservice {
 		services: []service{
 			{name: nats.HeadlessServiceName, serviceType: "ClusterIP", headless: true, ports: headlessPorts},
 			{name: nats.ClientServiceName, serviceType: cfg.serviceType, serviceAnnotations: cfg.serviceAnnotations, trafficPolicy: getTrafficPolicy(cfg.serviceType, cfg.externalTrafficPolicy), ports: clientPorts},
-			{name: nats.ServerServiceName, serviceType: serverType, serviceAnnotations: cfg.serverServiceAnnotations, trafficPolicy: getTrafficPolicy(serverType, cfg.serverExternalTrafficPolicy), headless: false, ports: serverPorts},
 		},
 		volumes: []corev1.Volume{
 			{Name: "config", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{LocalObjectReference: corev1.LocalObjectReference{Name: nats.ConfigMapName}}}},
@@ -1282,6 +1265,8 @@ func newNatsMicroservice(cfg natsMicroserviceConfig) *microservice {
 					{Name: "NATS_TLS_DIR", Value: "/etc/nats/certs"},
 					{Name: "NATS_CERT_NAME", Value: "nats-site-server"},
 					{Name: "NATS_MQTT_CERT_NAME", Value: "nats-mqtt-server"},
+					// CA for the wrapper's own clients. They use TLS to 127.0.0.1:4222 when it is set.
+					{Name: "NATS_CA_PATH", Value: "/etc/nats/certs/nats-mqtt-server/ca.crt"},
 					{Name: "NATS_SERVER_PORT", Value: "4222"},
 					{Name: "NATS_CLUSTER_PORT", Value: "6222"},
 					{Name: "NATS_LEAF_PORT", Value: "7422"},

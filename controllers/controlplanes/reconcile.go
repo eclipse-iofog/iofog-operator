@@ -25,6 +25,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
 
@@ -722,25 +723,16 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	if r.cp.Spec.Services.Nats.Type != "" {
 		natsSvcType = corev1.ServiceType(r.cp.Spec.Services.Nats.Type)
 	}
-	// nats-server is the in-cluster client and monitor Service (no TLS on 4222).
-	// An empty type stays ClusterIP. LoadBalancer would publish that port.
-	natsServerSvcType := corev1.ServiceTypeClusterIP
-	if r.cp.Spec.Services.NatsServer.Type != "" {
-		natsServerSvcType = corev1.ServiceType(r.cp.Spec.Services.NatsServer.Type)
-	}
 	natsMs := newNatsMicroservice(natsMicroserviceConfig{
-		image:                       openidutil.GetNatsImage(),
-		imagePullSecret:             r.cp.Spec.Images.PullSecret,
-		replicas:                    replicas,
-		storageSize:                 storageSizePVC,
-		storageClassName:            "",
-		jetStreamKeySecret:          nats.JetStreamKeySecretName(instanceName),
-		serviceType:                 string(natsSvcType),
-		serviceAnnotations:          r.cp.Spec.Services.Nats.Annotations,
-		externalTrafficPolicy:       r.cp.Spec.Services.Nats.ExternalTrafficPolicy,
-		serverServiceType:           string(natsServerSvcType),
-		serverServiceAnnotations:    r.cp.Spec.Services.NatsServer.Annotations,
-		serverExternalTrafficPolicy: r.cp.Spec.Services.NatsServer.ExternalTrafficPolicy,
+		image:                 openidutil.GetNatsImage(),
+		imagePullSecret:       r.cp.Spec.Images.PullSecret,
+		replicas:              replicas,
+		storageSize:           storageSizePVC,
+		storageClassName:      "",
+		jetStreamKeySecret:    nats.JetStreamKeySecretName(instanceName),
+		serviceType:           string(natsSvcType),
+		serviceAnnotations:    r.cp.Spec.Services.Nats.Annotations,
+		externalTrafficPolicy: r.cp.Spec.Services.Nats.ExternalTrafficPolicy,
 	})
 	if r.cp.Spec.Images.Nats != "" {
 		natsMs.containers[0].image = r.cp.Spec.Images.Nats
@@ -762,6 +754,9 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	if err := r.createService(ctx, natsMs); err != nil {
 		return op.ReconcileWithError(err)
 	}
+	if err := r.deleteNatsServerService(ctx); err != nil {
+		return op.ReconcileWithError(err)
+	}
 
 	// Resolve NATS address (LB or ingress) for TLS cert SANs and hub registration, same pattern as router
 	var natsAddress string
@@ -774,39 +769,8 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		natsAddress = r.cp.Spec.Ingresses.Nats.Address
 	}
 
-	// When replica count changes, nats-site-server (and nats-mqtt-server) cert SANs are stale;
-	// delete them so EnsureNatsSecrets recreates them with hosts for all current replicas.
-	desiredReplicasStr := fmt.Sprintf("%d", replicas)
-	existingSiteServer := &corev1.Secret{}
-	err = r.Client.Get(ctx, types.NamespacedName{Name: nats.NatsSiteServerSecret, Namespace: namespace}, existingSiteServer)
-	if err == nil {
-		annotatedReplicas := existingSiteServer.Annotations["datasance.com/nats-replicas"]
-		if annotatedReplicas != desiredReplicasStr {
-			for _, name := range []string{nats.NatsSiteServerSecret, nats.NatsMqttServerSecret} {
-				delErr := r.Client.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace}})
-				if delErr != nil && !k8serrors.IsNotFound(delErr) {
-					return op.ReconcileWithError(delErr)
-				}
-			}
-		}
-	}
-
-	// NATS TLS secrets (with external address in SANs like createRouterSecrets)
-	tlsSecrets, err := nats.EnsureNatsSecrets(ctx,
-		func(ctx context.Context, nn types.NamespacedName, s *corev1.Secret) error {
-			return r.Client.Get(ctx, nn, s)
-		},
-		namespace, instanceName, nats.HeadlessServiceName, int(replicas), natsAddress, natsLabels)
-	if err != nil {
+	if err := r.reconcileNatsTLSSecrets(ctx, natsAddress, natsLabels); err != nil {
 		return op.ReconcileWithError(err)
-	}
-	for i := range tlsSecrets {
-		if err := controllerutil.SetControllerReference(&r.cp, &tlsSecrets[i], r.Scheme); err != nil {
-			return op.ReconcileWithError(err)
-		}
-		if err := r.Client.Create(ctx, &tlsSecrets[i]); err != nil && !k8serrors.IsAlreadyExists(err) {
-			return op.ReconcileWithError(err)
-		}
 	}
 
 	// JetStream key value for server.conf (read from secret)
@@ -845,7 +809,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		JetStreamDomain: namespace,
 		JetStreamKey:    jetStreamKey,
 		JetStreamPrev:   jetStreamPrev,
-		ClusterRoutes:   nats.ClusterRoutesMerge(nats.HeadlessServiceName, int(replicas), nats.DefaultClusterPort, existingServerConf),
+		ClusterRoutes:   nats.ClusterRoutesMerge(nats.HeadlessServiceName, namespace, int(replicas), nats.DefaultClusterPort, existingServerConf),
 		SSLDir:          "/etc/nats/certs",
 		CertName:        nats.NatsSiteServerSecret,
 		MqttCertName:    nats.NatsMqttServerSecret,
@@ -888,29 +852,13 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		return op.ReconcileWithError(err)
 	}
 
-	// When NATS replicas are scaled down, cluster routes are removed from server.conf; NATS requires a restart to drop routes.
-	// Trigger a StatefulSet rolling restart by updating the pod template with restartedAt when current replicas > desired.
+	// Keep the pod template annotations, so an earlier rollout restart isn't undone by another
+	// rollout. A route change needs no restart: nats-server drops and adds routes on reload.
 	existingSt := &appsv1.StatefulSet{}
-	getStErr := r.Client.Get(ctx, types.NamespacedName{Name: "nats", Namespace: namespace}, existingSt)
-	if getStErr == nil {
-		existingReplicas := int32(1)
-		if existingSt.Spec.Replicas != nil {
-			existingReplicas = *existingSt.Spec.Replicas
-		}
-		if existingReplicas > replicas {
-			// Scale-down: add restartedAt so StatefulSet controller does a rolling update.
-			ann := make(map[string]string)
-			if existingSt.Spec.Template.Annotations != nil {
-				for k, v := range existingSt.Spec.Template.Annotations {
-					ann[k] = v
-				}
-			}
-			ann["kubectl.kubernetes.io/restartedAt"] = time.Now().UTC().Format(time.RFC3339)
-			natsMs.podTemplateAnnotations = ann
-		} else {
-			// Preserve existing annotations so we don't remove restartedAt and trigger another rollout.
-			natsMs.podTemplateAnnotations = existingSt.Spec.Template.Annotations
-		}
+	if err := r.Client.Get(ctx, types.NamespacedName{Name: natsMs.name, Namespace: namespace}, existingSt); err == nil {
+		natsMs.podTemplateAnnotations = existingSt.Spec.Template.Annotations
+	} else if !k8serrors.IsNotFound(err) {
+		return op.ReconcileWithError(err)
 	}
 
 	// Create StatefulSet via shared microservice flow (same as Deployment for controller/router but with isStatefulSet flag)
@@ -919,6 +867,76 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	}
 
 	return op.Continue()
+}
+
+// reconcileNatsTLSSecrets creates missing NATS TLS Secrets and reissues, in place, the server
+// certificates whose names no longer match the hub.
+func (r *ControlPlaneReconciler) reconcileNatsTLSSecrets(ctx context.Context, address string, labels map[string]string) error {
+	changes, err := nats.EnsureNatsSecrets(ctx,
+		func(ctx context.Context, nn types.NamespacedName, s *corev1.Secret) error {
+			return r.Client.Get(ctx, nn, s)
+		},
+		r.cp.Namespace, r.cp.Name, nats.HeadlessServiceName, address, labels)
+	if err != nil {
+		return err
+	}
+	for i := range changes.Create {
+		s := &changes.Create[i]
+		if err := controllerutil.SetControllerReference(&r.cp, s, r.Scheme); err != nil {
+			return err
+		}
+		if err := r.Client.Create(ctx, s); err != nil && !k8serrors.IsAlreadyExists(err) {
+			return err
+		}
+	}
+	for i := range changes.Update {
+		s := &changes.Update[i]
+		r.log.Info("Reissuing NATS certificate because its names changed", "Secret.Namespace", s.Namespace, "Secret.Name", s.Name)
+		if err := r.Client.Update(ctx, s); err != nil {
+			return err
+		}
+	}
+	for name, hosts := range changes.Uncovered {
+		r.log.Info("NATS certificate is not managed by the operator and does not cover all hub names; clients that use these names can't connect", "Secret.Namespace", r.cp.Namespace, "Secret.Name", name, "missing", hosts)
+	}
+	return nil
+}
+
+// natsLoadBalancerAddressChanged reports whether the nats LoadBalancer has an address that the
+// operator's hub certificate doesn't cover. An ingress address is part of the spec, so a change
+// of it starts an update anyway.
+func (r *ControlPlaneReconciler) natsLoadBalancerAddressChanged(ctx context.Context) (bool, error) {
+	if !isNatsEnabled(r.cp) || !strings.EqualFold(r.cp.Spec.Services.Nats.Type, string(corev1.ServiceTypeLoadBalancer)) {
+		return false, nil
+	}
+	address := r.serviceLoadBalancerAddress(ctx, r.cp.Namespace, nats.ClientServiceName)
+	if address == "" {
+		return false, nil
+	}
+	siteServer := &corev1.Secret{}
+	err := r.Client.Get(ctx, types.NamespacedName{Name: nats.NatsSiteServerSecret, Namespace: r.cp.Namespace}, siteServer)
+	if err != nil {
+		return false, client.IgnoreNotFound(err)
+	}
+	return nats.HubCertificateMissesAddress(siteServer, r.cp.Name, address), nil
+}
+
+// deleteNatsServerService deletes the nats-server Service that earlier versions created. The
+// client port is on the nats Service now. A Service that this ControlPlane doesn't own is kept.
+func (r *ControlPlaneReconciler) deleteNatsServerService(ctx context.Context) error {
+	svc := &corev1.Service{}
+	err := r.Client.Get(ctx, types.NamespacedName{Name: nats.ServerServiceName, Namespace: r.cp.Namespace}, svc)
+	if k8serrors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !metav1.IsControlledBy(svc, &r.cp) {
+		return nil
+	}
+	r.log.Info("Deleting the nats-server Service; the client port is on the nats Service", "Service.Namespace", svc.Namespace, "Service.Name", svc.Name)
+	return client.IgnoreNotFound(r.Client.Delete(ctx, svc))
 }
 
 // createRouterSecrets creates the secrets for the router.
@@ -984,7 +1002,9 @@ func (r *ControlPlaneReconciler) createRouterSecrets(namespace string, ms *micro
 	routerLabels := getStandardLabels("router", r.cp.Name)
 	if !siteCAExists {
 		r.log.Info(fmt.Sprintf("Generating site CA Secret for Controlplane %s", r.cp.Name))
-		siteCA = util.GenerateSecret(SiteCaSecret, SiteCaSecret, SiteCaSecret, 0, nil)
+		if siteCA, err = util.GenerateSecret(SiteCaSecret, SiteCaSecret, SiteCaSecret, 0, nil); err != nil {
+			return err
+		}
 		siteCA.Namespace = namespace
 		siteCA.Labels = routerLabels
 		ms.secrets = append(ms.secrets, siteCA)
@@ -994,7 +1014,9 @@ func (r *ControlPlaneReconciler) createRouterSecrets(namespace string, ms *micro
 
 	if !localCAExists {
 		r.log.Info(fmt.Sprintf("Generating local CA Secret for Controlplane %s", r.cp.Name))
-		localCA = util.GenerateSecret(LocalCaSecret, LocalCaSecret, LocalCaSecret, 0, nil)
+		if localCA, err = util.GenerateSecret(LocalCaSecret, LocalCaSecret, LocalCaSecret, 0, nil); err != nil {
+			return err
+		}
 		localCA.Namespace = namespace
 		localCA.Labels = routerLabels
 		ms.secrets = append(ms.secrets, localCA)
@@ -1005,7 +1027,10 @@ func (r *ControlPlaneReconciler) createRouterSecrets(namespace string, ms *micro
 	// Generate server certificates if they don't exist
 	if !siteServerExists {
 		r.log.Info(fmt.Sprintf("Generating site server certificate for Controlplane %s with address %s", r.cp.Name, address))
-		siteSecret := util.GenerateSecret(SiteServerSecret, siteSecretSubject, siteSecretAddress, 0, &siteCA)
+		siteSecret, err := util.GenerateSecret(SiteServerSecret, siteSecretSubject, siteSecretAddress, 0, &siteCA)
+		if err != nil {
+			return err
+		}
 		siteSecret.Namespace = namespace
 		siteSecret.Labels = routerLabels
 		ms.secrets = append(ms.secrets, siteSecret)
@@ -1015,7 +1040,10 @@ func (r *ControlPlaneReconciler) createRouterSecrets(namespace string, ms *micro
 
 	if !localServerExists {
 		r.log.Info(fmt.Sprintf("Generating local server certificate for Controlplane %s with address %s", r.cp.Name, address))
-		localSecret := util.GenerateSecret(LocalServerSecret, localSecretSubject, localSecretAddress, 0, &localCA)
+		localSecret, err := util.GenerateSecret(LocalServerSecret, localSecretSubject, localSecretAddress, 0, &localCA)
+		if err != nil {
+			return err
+		}
 		localSecret.Namespace = namespace
 		localSecret.Labels = routerLabels
 		ms.secrets = append(ms.secrets, localSecret)

@@ -51,7 +51,7 @@ spec:
       type: LoadBalancer
     nats:
       type: ClusterIP
-    natsServer:
+    natsServer: # deprecated and ignored, still accepted
       type: ClusterIP
   ingresses:
     controller:

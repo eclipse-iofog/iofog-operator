@@ -113,6 +113,7 @@ type Services struct {
 	Controller Service `json:"controller,omitempty"`
 	Router     Service `json:"router,omitempty"`
 	Nats       Service `json:"nats,omitempty"`
+	// NatsServer is deprecated and ignored. The operator no longer creates the nats-server Service; the NATS client port is on the nats Service, configured by services.nats.
 	NatsServer Service `json:"natsServer,omitempty"`
 }
 

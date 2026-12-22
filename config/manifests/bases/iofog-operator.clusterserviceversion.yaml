@@ -48,10 +48,6 @@ metadata:
               "nats": {
                 "type": "ClusterIP",
                 "annotations": null
-              },
-              "natsServer": {
-                "type": "ClusterIP",
-                "annotations": null
               }
             },
             "controller": {

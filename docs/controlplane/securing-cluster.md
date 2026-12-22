@@ -53,7 +53,7 @@ flowchart LR
   subgraph messaging [East-west / edge messaging]
     EDGE[Edgelet nodes]
     EDGE -->|TLS| RTR[Router :5671]
-    EDGE -->|TLS| NATS[NATS leaf :7422]
+    EDGE -->|TLS| NATS[NATS leaf :7422, client :4222]
   end
 
   subgraph secrets [Namespace Secrets]
@@ -314,21 +314,24 @@ NATS TLS is aligned with Controller `nats-service.js` naming.
 | Secret name | Role |
 |-------------|------|
 | `nats-site-ca` | Site CA |
-| `default-nats-local-ca` | Local CA (MQTT/local signing) |
-| `nats-site-server` | NATS client/cluster/leaf TLS |
-| `nats-mqtt-server` | MQTT TLS (signed by **local** CA) |
+| `default-nats-local-ca` | Local CA (client port and MQTT) |
+| `nats-site-server` | Cluster and leaf TLS (signed by the **site** CA) |
+| `nats-mqtt-server` | Client port and MQTT TLS (signed by the **local** CA) |
 
-If a Secret is **NotFound**, the operator generates it. Existing Secrets are left unchanged.
+If a Secret is **NotFound**, the operator generates it. It never changes an existing CA Secret or a server Secret that you created.
 
 ### Certificate contents
 
 - **CAs:** `GenerateSecret` with no parent CA → **self-signed** CA, validity **5 years**, type `kubernetes.io/tls`.
-- **Server certs:** Signed by site or local CA; SANs include per-pod DNS (`nats-0.nats-headless`, …), cluster Service names, wildcard headless domain, and external **address** when known (LB or `ingresses.nats.address`).
-- Annotations on server Secrets: `datasance.com/nats-replicas: "<count>"`.
+- **Server certs:** Signed by the site or local CA. The SANs are `*.nats-headless.<namespace>.svc.cluster.local` (every hub pod), `nats.<namespace>.svc.cluster.local`, and the external **address** when known (LB or `ingresses.nats.address`). `nats-mqtt-server` also has `localhost` and `127.0.0.1`.
 
-### Replica count and rotation
+### When certificates are reissued
 
-When `spec.replicas.nats` changes, the operator **deletes** `nats-site-server` and `nats-mqtt-server` if the replica annotation is stale, then recreates them with updated SANs. **CA Secrets are not deleted** automatically.
+On each deploy or update pass the operator compares the SANs in `nats-site-server` and `nats-mqtt-server` with the list above. When they differ, for example after the external address changes, it writes a new key and certificate into the existing Secret, signed by the same CA. NATS loads them without a pod restart. A new LoadBalancer address starts such a pass by itself. If a CA Secret holds another CA than before, the next pass signs new certificates with it. A change of `spec.replicas.nats` needs no new certificate, because the wildcard covers every pod.
+
+The CA Secret needs a usable `tls.key` for this. Without it the pass fails with an error and the old certificate stays.
+
+The operator only reissues certificates it created. If a server certificate of yours does not cover all the names, the operator logs which ones are missing and leaves it as it is.
 
 ### NATS address for SANs and hub registration
 
@@ -344,7 +347,7 @@ Hub registration uses the same address/ports (`createDefaultNatsHub`); port defa
 Same pattern as Router:
 
 1. Pre-create `nats-site-ca` and/or `default-nats-local-ca`.
-2. Optionally pre-create server Secrets; operator fills gaps.
+2. Optionally pre-create server Secrets; the operator fills gaps. Include every name listed under [Certificate contents](#certificate-contents). Without `127.0.0.1` in `nats-mqtt-server`, the NATS wrapper in the pod can't connect to its own server.
 3. Use `kubernetes.io/tls` with `tls.crt`, `tls.key`, and for leaf certs `ca.crt` pointing to signing CA.
 
 ---
@@ -398,7 +401,7 @@ Edgelet nodes and the CLI connect to:
 
 - **Controller** at `CONTROLLER_PUBLIC_URL` / configured API URL (HTTPS when you enable it)
 - **Router** messaging port (**5671**, TLS)
-- **NATS** hub on the leafnode port (**7422**, TLS) when NATS is enabled. Leaf NATS on a node dials the hub there. The client port **4222** is only on the in-cluster `nats-server` Service
+- **NATS** hub on the leafnode port (**7422**, TLS) when NATS is enabled. Leaf NATS on a node dials the hub there. NATS clients use the client port (**4222**, TLS) and must trust `default-nats-local-ca`
 
 **Trust chain:**
 
