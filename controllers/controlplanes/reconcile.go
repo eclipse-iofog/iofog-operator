@@ -464,6 +464,9 @@ func (r *ControlPlaneReconciler) reconcileIofogController(ctx context.Context) o
 
 func (r *ControlPlaneReconciler) getIofogClient(scheme string, host string, port int, tlsConfig *tls.Config) (*iofogclient.Client, op.Reconciliation) {
 	baseURL := fmt.Sprintf("%v://%s:%d/api/v3", scheme, host, port) //nolint:nosprintfhostport
+	if r.controllerURL != "" {
+		baseURL = r.controllerURL
+	}
 
 	parsedURL, err := url.Parse(baseURL)
 	if err != nil {
