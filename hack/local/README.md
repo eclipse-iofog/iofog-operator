@@ -194,7 +194,7 @@ make uninstall            # optional: remove CRDs
 After binary tests pass:
 
 ```bash
-make docker
+make docker IMAGE_REGISTRY=ghcr.io/datasance OPERATOR_CRD_GROUP=datasance.com OPERATOR_COMPONENT_LABEL_DOMAIN=datasance.com
 make deploy
 ```
 

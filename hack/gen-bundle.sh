@@ -18,7 +18,8 @@ if [[ -z "$FLAVOR" || -z "$VERSION" ]]; then
 fi
 
 case "$FLAVOR" in
-datasance | iofog) ;;
+datasance) GROUP="datasance.com" ;;
+iofog) GROUP="iofog.org" ;;
 *)
 	echo "FLAVOR must be datasance or iofog" >&2
 	exit 1
@@ -53,7 +54,9 @@ operator-sdk generate kustomize manifests -q
 
 rm -rf bundle/manifests bundle/metadata
 
+# The RBAC rules in the source name the Datasance CRD group.
 kustomize build --load-restrictor LoadRestrictionsNone "config/manifests/overlays/${FLAVOR}" |
+	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" |
 	operator-sdk generate bundle -q --overwrite --version "$VERSION" "${METADATA_OPTS[@]}"
 
 operator-sdk bundle validate ./bundle

@@ -8,9 +8,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/scheme"
 )
 
+// group is the CRD API group. Each build flavor sets its own at link time, with
+// -ldflags "-X <this package>.group=<API group>".
+var group = "datasance.com" //nolint:gochecknoglobals
+
 var (
 	// GroupVersion is group version used to register these objects.
-	GroupVersion = schema.GroupVersion{Group: "datasance.com", Version: "v3"} //nolint:gochecknoglobals
+	GroupVersion = schema.GroupVersion{Group: group, Version: "v3"} //nolint:gochecknoglobals
 
 	// SchemeBuilder is used to add go types to the GroupVersionKind scheme.
 	SchemeBuilder = &scheme.Builder{GroupVersion: GroupVersion} //nolint:gochecknoglobals

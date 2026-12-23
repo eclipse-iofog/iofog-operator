@@ -53,7 +53,9 @@ trap restore_kustomization EXIT
 	cd config/operator
 	kustomize edit set image "ghcr.io/datasance/operator=${IMG}"
 )
-kustomize build config/default >"${STAGE}/operator/install.yaml"
+# The RBAC rules in the source name the Datasance CRD group.
+kustomize build config/default |
+	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" >"${STAGE}/operator/install.yaml"
 
 tar -czf "$ARCHIVE" -C dist "$(basename "$STAGE")"
 echo "Created ${ARCHIVE}"

@@ -76,6 +76,9 @@ jobs:
       - name: Run unit tests
         run: go test ./... -count=1
 
+      - name: Test the CRD group of both flavors
+        run: make test-flavors
+
       - name: SBOM drift check
         run: make sbom-check
 
@@ -108,6 +111,7 @@ jobs:
           tags: ${{ env.IMAGE_REGISTRY }}/operator:${{ env.VERSION_TAG }}
           build-args: |
             IMAGE_REGISTRY=${{ env.IMAGE_REGISTRY }}
+            OPERATOR_CRD_GROUP=${{ env.OPERATOR_CRD_GROUP }}
             OPERATOR_COMPONENT_LABEL_DOMAIN=${{ env.OPERATOR_COMPONENT_LABEL_DOMAIN }}
             OCI_SOURCE_REPO=${{ env.OCI_SOURCE_REPO }}
 
