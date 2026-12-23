@@ -728,6 +728,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		natsSvcType = corev1.ServiceType(r.cp.Spec.Services.Nats.Type)
 	}
 	natsMs := newNatsMicroservice(natsMicroserviceConfig{
+		namespace:             namespace,
 		image:                 openidutil.GetNatsImage(),
 		imagePullSecret:       r.cp.Spec.Images.PullSecret,
 		replicas:              replicas,

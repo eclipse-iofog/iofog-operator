@@ -279,6 +279,7 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `cluster.name` | ControlPlane **metadata.name** |
 | `cluster.port` | 6222 |
 | `cluster.no_advertise` | `true` |
+| `cluster.advertise` | `$NATS_CLUSTER_ADVERTISE`, the full pod name with port 6222. Other servers use it to connect to the pod |
 | `cluster.routes` | `nats://nats-<i>.nats-headless.<namespace>.svc.cluster.local:6222` for each replica, **plus** any non-ordinal routes already in the ConfigMap (for example routes the Controller added for edge nodes). Operator ordinals are replaced, not duplicated |
 | `cluster.tls` | files under `/etc/nats/certs/nats-site-server` (`ca.crt`, `tls.crt`, `tls.key`), `verify: true`, `handshake_first: true` |
 | `leafnodes.port` | 7422 |
@@ -303,6 +304,7 @@ Relevant container env (fixed by the operator, not CR fields):
 | `NATS_CA_PATH` | `/etc/nats/certs/nats-mqtt-server/ca.crt`. The wrapper's own clients use it to connect to `127.0.0.1:4222` with TLS |
 | `NATS_SYS_USER_CRED_PATH` | `/etc/nats/creds/admin-hub.creds` |
 | `JETSTREAM_KEY` | from Secret key `jsk` |
+| `NATS_CLUSTER_ADVERTISE` | `<pod>.nats-headless.<namespace>.svc.cluster.local:6222` |
 | `NATS_RESOLVER_ALLOW_DELETE` | `true` |
 
 **Account deletion:** `allow_delete` comes from env `NATS_RESOLVER_ALLOW_DELETE`, which the operator sets to `true`. With it, NATS accepts an operator-signed delete request on `$SYS.REQ.CLAIMS.DELETE`: it disconnects the account's clients, disables JetStream for it, and keeps the signed claim as `<account>.jwt.deleted`, so an old JWT can't bring the account back. nats-server can't reload a change to `allow_delete`. Because the value lives in the pod template, a change rolls the StatefulSet one pod at a time (highest ordinal first, each pod Ready before the next). Until a pod is replaced, its NATS wrapper logs that the mounted `server.conf` is invalid (the variable is not set in that pod) and keeps running with the loaded config.

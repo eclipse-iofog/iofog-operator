@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/eclipse-iofog/iofog-operator/v3/controllers/controlplanes/nats"
@@ -13,6 +14,7 @@ import (
 
 func testNatsMicroservice() *microservice {
 	return newNatsMicroservice(natsMicroserviceConfig{
+		namespace:          "cp-ns",
 		replicas:           3,
 		storageSize:        nats.DefaultStorageSizePVC,
 		jetStreamKeySecret: nats.JetStreamKeySecretName("test-cp"),
@@ -27,6 +29,17 @@ func envValue(env []corev1.EnvVar, name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func TestNewNatsMicroservice_AdvertisesPodName(t *testing.T) {
+	env := testNatsMicroservice().containers[0].env
+
+	v, _ := envValue(env, nats.ClusterAdvertiseEnv)
+	require.Equal(t, "$(SELFNAME).nats-headless.cp-ns.svc.cluster.local:6222", v)
+	index := func(name string) int {
+		return slices.IndexFunc(env, func(e corev1.EnvVar) bool { return e.Name == name })
+	}
+	require.Less(t, index("SELFNAME"), index(nats.ClusterAdvertiseEnv), "Kubernetes only expands variables defined earlier")
 }
 
 func TestNewNatsMicroservice_SetsResolverAllowDeleteEnv(t *testing.T) {

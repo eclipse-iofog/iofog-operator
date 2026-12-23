@@ -43,6 +43,17 @@ const (
 // wrapper restart nats-server at the same moment.
 const ResolverAllowDeleteEnv = "NATS_RESOLVER_ALLOW_DELETE"
 
+// ClusterAdvertiseEnv is the hub container env var that sets cluster advertise in server.conf. The
+// value differs per pod, and every hub pod mounts the same ConfigMap.
+const ClusterAdvertiseEnv = "NATS_CLUSTER_ADVERTISE"
+
+// PodClusterAdvertise returns the address that a hub pod gives other servers for its routes. It is
+// the name in cluster.routes, so the certificate covers it and the other hub pods recognize their
+// configured route. Without it, servers pass on the pod IP, which the certificate doesn't cover.
+func PodClusterAdvertise(podName, namespace string) string {
+	return fmt.Sprintf("%s.%s:%d", podName, podRouteHosts(HeadlessServiceName, namespace)[0], DefaultClusterPort)
+}
+
 // JetStream key secret name suffix: nats-jetstream-key-<controlplane-name>
 func JetStreamKeySecretName(controlplaneName string) string {
 	return "nats-jetstream-key-" + controlplaneName
@@ -74,8 +85,8 @@ func ToNatsSize(s string) string {
 // $NATS_CLUSTER_ROUTES$, $NATS_TLS_DIR$, $NATS_CERT_NAME$, $NATS_MQTT_CERT_NAME$,
 // $NATS_LEAF_PORT$, $NATS_LEAF_ADVERTISE$, $NATS_CLUSTER_PORT$, $NATS_MQTT_PORT$, $NATS_JWT_DIR$, $CONTROLLER_NAME$,
 // $MAX_MEMORY_STORE$, $MAX_FILE_STORE$.
-// $NATS_RESOLVER_ALLOW_DELETE is left in the file; nats-server reads it from the container
-// env (see ResolverAllowDeleteEnv).
+// $NATS_RESOLVER_ALLOW_DELETE and $NATS_CLUSTER_ADVERTISE are left in the file; nats-server reads
+// them from the container env (see ResolverAllowDeleteEnv and ClusterAdvertiseEnv).
 const serverConfTemplate = `port: $NATS_SERVER_PORT$
 server_name: $SELFNAME
 tls: {
@@ -107,6 +118,7 @@ cluster: {
   name: $CONTROLLER_NAME$
   port: $NATS_CLUSTER_PORT$
   no_advertise: true
+  advertise: $NATS_CLUSTER_ADVERTISE
   routes: $NATS_CLUSTER_ROUTES$
   tls: {
     ca_file: "$NATS_TLS_DIR$/$NATS_CERT_NAME$/ca.crt"
