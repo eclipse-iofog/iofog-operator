@@ -307,6 +307,14 @@ Relevant container env (fixed by the operator, not CR fields):
 
 **Account deletion:** `allow_delete` comes from env `NATS_RESOLVER_ALLOW_DELETE`, which the operator sets to `true`. With it, NATS accepts an operator-signed delete request on `$SYS.REQ.CLAIMS.DELETE`: it disconnects the account's clients, disables JetStream for it, and keeps the signed claim as `<account>.jwt.deleted`, so an old JWT can't bring the account back. nats-server can't reload a change to `allow_delete`. Because the value lives in the pod template, a change rolls the StatefulSet one pod at a time (highest ordinal first, each pod Ready before the next). Until a pod is replaced, its NATS wrapper logs that the mounted `server.conf` is invalid (the variable is not set in that pod) and keeps running with the loaded config.
 
+**Rollout with a broken pod:** the StatefulSet waits for every pod to be ready before it replaces one, so a pod that can't run with its old settings would block the rollout. The operator deletes a hub pod when all of these are true:
+
+- The pod has an older StatefulSet revision.
+- The pod isn't ready.
+- Its container crash-loops or can't start, for example `CrashLoopBackOff`, `CreateContainerConfigError` or `ImagePullBackOff`.
+
+The StatefulSet then creates the pod again with the new settings. The operator deletes one pod at a time and keeps the PVC. It never deletes a pod that is ready, still starting, or on the current revision. The ControlPlane stays **updating** until no pod of an older revision is left. If the new pods can't start either, for example because of a wrong image, it stays **updating** until you correct the spec.
+
 **Scaling:** a replica change updates the routes in `server.conf`. NATS reloads them, so pods that stay are not restarted.
 
 **Scale-down:** the operator removes one pod at a time, highest ordinal first. For each pod it:
