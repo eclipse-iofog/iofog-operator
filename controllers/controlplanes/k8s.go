@@ -89,6 +89,9 @@ func (r *ControlPlaneReconciler) createDeployment(ctx context.Context, ms *micro
 	// Resource already exists - update it
 	r.log.Info("Updating existing Deployment", "Deployment.Namespace", found.Namespace, "Deployment.Name", found.Name)
 
+	// Keep annotations such as the one from kubectl rollout restart. Without them the pods restart again.
+	dep.Spec.Template.Annotations = found.Spec.Template.Annotations
+
 	if err := r.Client.Update(ctx, dep); err != nil {
 		return err
 	}

@@ -28,6 +28,13 @@ type ControlPlaneReconciler struct {
 	Scheme               *runtime.Scheme
 	cp                   cpv3.ControlPlane
 	ConsoleClientUpdater consoleclient.Updater
+
+	// BuildID identifies this operator build. A ready ControlPlane that another build brought up to
+	// date gets one full pass. Empty turns that off.
+	BuildID string
+
+	// controllerURL replaces the in-cluster Controller API address in tests.
+	controllerURL string
 }
 
 // +kubebuilder:rbac:groups=datasance.com,resources=controlplanes,verbs=get;list;watch;create;update;patch;delete

@@ -6,6 +6,7 @@ import (
 
 	cpv3 "github.com/eclipse-iofog/iofog-operator/v3/apis/controlplanes/v3"
 	controlplanescontroller "github.com/eclipse-iofog/iofog-operator/v3/controllers/controlplanes"
+	"github.com/eclipse-iofog/iofog-operator/v3/internal/util"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -69,10 +70,17 @@ func main() {
 		os.Exit(1)
 	}
 
+	buildID, err := util.BuildID()
+	if err != nil {
+		// The operator still works. It only can't tell which ControlPlanes an older build handled.
+		setupLog.Error(err, "unable to identify the operator build; ready control planes are not updated after an operator upgrade")
+	}
+
 	reconciler := &controlplanescontroller.ControlPlaneReconciler{
-		Client: mgr.GetClient(),
-		Log:    ctrl.Log.WithName("controllers").WithName("ControlPlane"),
-		Scheme: mgr.GetScheme(),
+		Client:  mgr.GetClient(),
+		Log:     ctrl.Log.WithName("controllers").WithName("ControlPlane"),
+		Scheme:  mgr.GetScheme(),
+		BuildID: buildID,
 	}
 	if err = reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ControlPlane")

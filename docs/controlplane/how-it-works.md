@@ -32,7 +32,7 @@ The reconciler watches ControlPlane resources and the LoadBalancer address of th
 
 Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer.
 
-While `status` says **ready**, `reconcileReady` does not recreate workloads. It only checks whether the NATS certificate covers the LoadBalancer address. If not, the status becomes **updating** and the full deploy path runs. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
+While `status` says **ready**, `reconcileReady` does not recreate workloads. It only checks two things: whether this operator build made the last full update, and whether the NATS certificate covers the LoadBalancer address. If not, the status becomes **updating** and the full deploy path runs. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
 
 ## Status machine
 
@@ -44,6 +44,7 @@ stateDiagram-v2
   deploying --> deploying: requeue or error
   deploying --> ready: router, nats, and controller all Continue
   ready --> updating: spec generation changed
+  ready --> updating: new operator build
   updating --> updating: requeue or error
   updating --> ready: all three Continue
 ```
@@ -233,6 +234,17 @@ A ControlPlane can sit in `deploying` for a while on a cloud LoadBalancer. That 
 5. Status returns to `ready` with `observedGeneration` set to the new generation.
 
 Editing a Secret directly, without changing the ControlPlane, does **not** by itself schedule a reconcile, because Secrets are not watched. Change the CR when you need the operator to run again.
+
+## What an operator upgrade does
+
+After each full update, the operator writes the annotation `<domain>/reconciled-by` on the ControlPlane, where `<domain>` is the API group. The value is the spec generation and an ID of the operator build, for example `3/9f2c41d07ab35e18`. When a new operator finds another value on a ready ControlPlane, it runs the full deploy path once. This covers an operator-only upgrade, and a spec change that the old operator still handled while it was being replaced.
+
+- Pods restart only if their settings changed. NATS pods restart one at a time.
+- Image tags in `spec.images` stay. A component without a tag moves to the default of the new operator, so set the tags or upgrade everything together.
+- Manual changes to objects that the operator manages are overwritten. This includes the replica count of the `nats` StatefulSet: a scale-down deletes the PVCs of the removed pods, so set `spec.replicas.nats` first.
+- A restart of the same operator build does nothing. The ID differs between CPU architectures, so a move to a node with another one runs the deploy path once, with the same result.
+
+Run only one operator for a namespace. Two different builds, for example an installed operator and `make run`, would update the same ControlPlane in turns without end.
 
 ## Code map
 

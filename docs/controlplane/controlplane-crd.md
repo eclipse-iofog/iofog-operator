@@ -31,13 +31,13 @@ Each ControlPlane instance is identified by `metadata.name` (referred to as the 
 | Type | Meaning |
 |------|---------|
 | `deploying` | Initial rollout or recovery from an invalid state |
-| `updating` | `spec` changed (`ObservedGeneration` on the previous condition does not match current generation) |
+| `updating` | `spec` changed (`ObservedGeneration` on the previous condition does not match current generation), a new operator build runs, or the NATS LoadBalancer address changed |
 | `ready` | Control plane components reconciled successfully |
 
 The narrative of the process, watches, and Controller reconcile steps is in [How the operator works](./how-it-works.md). The operator reads the active condition to choose a reconcile path:
 
 - **`deploying` / `updating`**: Run Router, NATS (if enabled), and Controller reconcilers **in parallel**. When all complete without blocking errors, transition to **`ready`**.
-- **`ready`**: No further work (until the next spec change moves the CR back to `updating`).
+- **`ready`**: No further work until a spec change, a new operator build or a new NATS LoadBalancer address moves the CR back to `updating`.
 
 New ControlPlane objects typically start with `status.conditions[0].type: deploying` and `status: "True"` (see sample CRs).
 
