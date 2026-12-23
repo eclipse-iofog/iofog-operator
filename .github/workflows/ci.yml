@@ -59,6 +59,9 @@ jobs:
       - name: CRD drift gate
         run: make gen-check
 
+      - name: Build the manifest tarballs
+        run: make release-manifests-all
+
   test:
     name: Unit tests
     runs-on: ubuntu-latest

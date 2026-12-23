@@ -57,5 +57,12 @@ trap restore_kustomization EXIT
 kustomize build config/default |
 	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" >"${STAGE}/operator/install.yaml"
 
+for kind in ServiceAccount Role RoleBinding; do
+	grep -qx "kind: ${kind}" "${STAGE}/operator/install.yaml" || {
+		echo "install.yaml has no ${kind} for the operator" >&2
+		exit 1
+	}
+done
+
 tar -czf "$ARCHIVE" -C dist "$(basename "$STAGE")"
 echo "Created ${ARCHIVE}"

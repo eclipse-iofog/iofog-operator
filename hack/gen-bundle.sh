@@ -59,5 +59,11 @@ kustomize build --load-restrictor LoadRestrictionsNone "config/manifests/overlay
 	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" |
 	operator-sdk generate bundle -q --overwrite --version "$VERSION" "${METADATA_OPTS[@]}"
 
+# OLM creates the ServiceAccount of the operator only from the permissions in the CSV.
+grep -q "^      permissions:" bundle/manifests/iofog-operator.clusterserviceversion.yaml || {
+	echo "the bundle has no permissions for the operator" >&2
+	exit 1
+}
+
 operator-sdk bundle validate ./bundle
 echo "Bundle generated for FLAVOR=${FLAVOR} VERSION=${VERSION}"
