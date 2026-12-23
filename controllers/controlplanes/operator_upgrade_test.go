@@ -144,6 +144,8 @@ func (e *upgradeEnv) requireCurrentHub(t *testing.T) {
 	require.Contains(t, cm.Data[nats.ServerConfKey()], "allow_delete: $"+nats.ResolverAllowDeleteEnv)
 	v, _ := envValue(st.Spec.Template.Spec.Containers[0].Env, nats.ResolverAllowDeleteEnv)
 	require.Equal(t, "true", v)
+	v, _ = envValue(st.Spec.Template.Spec.Containers[0].Env, nats.ClusterAdvertiseEnv)
+	require.Equal(t, nats.PodClusterAdvertise("$(SELFNAME)", "cp-ns"), v)
 }
 
 // A ready ControlPlane from an operator that didn't record its build is brought up to date by the

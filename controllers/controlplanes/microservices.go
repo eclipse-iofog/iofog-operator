@@ -1177,6 +1177,7 @@ func newRouterMicroservices(cfg routerMicroserviceConfig) []*microservice {
 }
 
 type natsMicroserviceConfig struct {
+	namespace             string
 	image                 string
 	imagePullSecret       string
 	replicas              int32
@@ -1277,6 +1278,8 @@ func newNatsMicroservice(cfg natsMicroserviceConfig) *microservice {
 					{Name: "JETSTREAM_KEY", ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: cfg.jetStreamKeySecret}, Key: "jsk"}}},
 					{Name: "JETSTREAM_PREV_KEY", Value: ""},
 					{Name: "SELFNAME", ValueFrom: &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{FieldPath: "metadata.name"}}},
+					// Kubernetes replaces $(SELFNAME) only when SELFNAME comes earlier in this list.
+					{Name: nats.ClusterAdvertiseEnv, Value: nats.PodClusterAdvertise("$(SELFNAME)", cfg.namespace)},
 					// Read by server.conf; a change rolls the StatefulSet (see nats.ResolverAllowDeleteEnv).
 					{Name: nats.ResolverAllowDeleteEnv, Value: "true"},
 				},

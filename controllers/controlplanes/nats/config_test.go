@@ -25,7 +25,7 @@ func TestBuildServerConf_OmitsLeafAdvertiseWhenEmpty(t *testing.T) {
 		MaxFileStore:   "2G",
 	})
 
-	require.NotContains(t, conf, "  advertise:")
+	require.NotContains(t, conf[strings.Index(conf, "leafnodes: {"):], "  advertise:")
 	require.Contains(t, conf, "leafnodes: {")
 	require.Contains(t, conf, "port: 7422")
 	require.Contains(t, conf, "no_advertise: true")
@@ -54,6 +54,18 @@ func TestBuildServerConf_IncludesLeafAdvertiseWhenSet(t *testing.T) {
 	idxAdvertise := strings.Index(leafSection, "  advertise:")
 	idxTLS := strings.Index(leafSection, "  tls: {")
 	require.Greater(t, idxTLS, idxAdvertise)
+}
+
+// A hub pod must advertise the name that the other pods have in their routes. nats-server then
+// doesn't dial the pod again by an address that the certificate doesn't cover.
+func TestClusterAdvertise(t *testing.T) {
+	conf := BuildServerConf(ServerConfParams{ClusterPort: DefaultClusterPort, ClusterRoutes: "[]"})
+	cluster := conf[strings.Index(conf, "cluster: {"):strings.Index(conf, "leafnodes: {")]
+	require.Contains(t, cluster, "  advertise: $"+ClusterAdvertiseEnv+"\n")
+
+	advertise := PodClusterAdvertise("nats-1", "cp-ns")
+	require.Equal(t, "nats-1.nats-headless.cp-ns.svc.cluster.local:6222", advertise)
+	require.Contains(t, ClusterRoutesFormat(HeadlessServiceName, "cp-ns", 2), `"nats://`+advertise+`"`)
 }
 
 func TestBuildServerConf_ResolverAllowDeleteFromEnv(t *testing.T) {
