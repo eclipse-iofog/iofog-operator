@@ -115,7 +115,7 @@ metadata:
         }
       ]
     capabilities: Basic Install
-    createdAt: "2026-12-16T22:11:28Z"
+    createdAt: "2026-12-23T23:11:04Z"
     operators.operatorframework.io/builder: operator-sdk-v1.37.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
   name: iofog-operator.v3.9.6
@@ -172,6 +172,70 @@ spec:
                 resources: {}
               serviceAccountName: iofog-operator
               terminationGracePeriodSeconds: 10
+      permissions:
+      - rules:
+        - apiGroups:
+          - coordination.k8s.io
+          resources:
+          - leases
+          verbs:
+          - '*'
+        - apiGroups:
+          - rbac.authorization.k8s.io
+          resources:
+          - roles
+          - rolebindings
+          verbs:
+          - '*'
+        - apiGroups:
+          - networking.k8s.io
+          resources:
+          - ingresses
+          - ingresses/status
+          verbs:
+          - '*'
+        - apiGroups:
+          - datasance.com
+          resources:
+          - controlplanes
+          verbs:
+          - create
+          - delete
+          - get
+          - list
+          - patch
+          - update
+          - watch
+        - apiGroups:
+          - datasance.com
+          resources:
+          - controlplanes/status
+          - controlplanes/finalizers
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - apps
+          resources:
+          - deployments
+          - statefulsets
+          verbs:
+          - '*'
+        - apiGroups:
+          - ""
+          resources:
+          - pods
+          - configmaps
+          - configmaps/status
+          - events
+          - serviceaccounts
+          - services
+          - persistentvolumeclaims
+          - secrets
+          verbs:
+          - '*'
+        serviceAccountName: iofog-operator
     strategy: deployment
   installModes:
   - supported: false

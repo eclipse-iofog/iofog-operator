@@ -71,6 +71,8 @@ kubectl apply -f "manifests-${FLAVOR}-${VERSION}/crds/"
 kubectl apply -f "manifests-${FLAVOR}-${VERSION}/operator/install.yaml"
 ```
 
+`install.yaml` installs the operator with its ServiceAccount and Role into the current namespace. The operator handles only the ControlPlanes in that namespace.
+
 Then edit `manifests-*/samples/controlplane.yaml` for your cluster and apply it.
 
 ### OLM
