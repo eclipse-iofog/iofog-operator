@@ -53,7 +53,8 @@ func TestCreateStatefulSet_AddsResolverAllowDeleteEnvToExistingNats(t *testing.T
 	c.Env = kept
 
 	r := newServiceTestReconciler(t, previous)
-	require.NoError(t, r.createStatefulSet(context.Background(), testNatsMicroservice()))
+	_, err := r.createStatefulSet(context.Background(), testNatsMicroservice())
+	require.NoError(t, err)
 
 	updated := &appsv1.StatefulSet{}
 	require.NoError(t, r.Client.Get(context.Background(), types.NamespacedName{Namespace: "cp-ns", Name: "nats"}, updated))

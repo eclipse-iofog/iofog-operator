@@ -863,8 +863,14 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	}
 
 	// Create StatefulSet via shared microservice flow (same as Deployment for controller/router but with isStatefulSet flag)
-	if err := r.createStatefulSet(ctx, natsMs); err != nil {
+	st, err := r.createStatefulSet(ctx, natsMs)
+	if err != nil {
 		return op.ReconcileWithError(err)
+	}
+
+	// Before the scale-down: removing a peer needs a hub with a JetStream leader.
+	if recon := r.unblockNatsRollout(ctx, st); recon.IsFinal() {
+		return recon
 	}
 
 	return r.finishNatsScaleDown(ctx, controllerPeerRemover{session: iofogClient, tlsConfig: controllerTLS}, replicas, desiredReplicas)

@@ -96,26 +96,27 @@ func (r *ControlPlaneReconciler) createDeployment(ctx context.Context, ms *micro
 	return nil
 }
 
-func (r *ControlPlaneReconciler) createStatefulSet(ctx context.Context, ms *microservice) error {
+// createStatefulSet creates or updates the StatefulSet and returns it as the API server answered.
+func (r *ControlPlaneReconciler) createStatefulSet(ctx context.Context, ms *microservice) (*appsv1.StatefulSet, error) {
 	st := newStatefulSet(r.cp.ObjectMeta.Namespace, r.cp.Name, ms)
 	if err := controllerutil.SetControllerReference(&r.cp, st, r.Scheme); err != nil {
-		return err
+		return nil, err
 	}
 	found := &appsv1.StatefulSet{}
 	err := r.Client.Get(ctx, types.NamespacedName{Name: st.Name, Namespace: st.Namespace}, found)
 	if err != nil && k8serrors.IsNotFound(err) {
 		r.log.Info("Creating a new StatefulSet", "StatefulSet.Namespace", st.Namespace, "StatefulSet.Name", st.Name)
-		return r.Client.Create(ctx, st)
+		return st, r.Client.Create(ctx, st)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	r.log.Info("Updating existing StatefulSet", "StatefulSet.Namespace", found.Namespace, "StatefulSet.Name", found.Name)
 
 	if err := r.Client.Update(ctx, st); err != nil {
-		return err
+		return nil, err
 	}
-	return nil
+	return st, nil
 }
 
 func (r *ControlPlaneReconciler) createPersistentVolumeClaims(ctx context.Context, ms *microservice) error {
