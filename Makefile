@@ -18,6 +18,7 @@ GOSEC_SCOPE         := ./...
 
 VERSION = $(shell grep "^version:" PROJECT | head -1 | sed 's/^version: *//' | tr -d '"' | tr -d ' ')
 PREFIX = github.com/eclipse-iofog/iofog-operator/v3/internal/util
+API_PACKAGE = github.com/eclipse-iofog/iofog-operator/v3/apis/controlplanes/v3
 
 # Canonical CRD group in Go source (see apis/*/v3/groupversion_info.go).
 SOURCE_CRD_GROUP = datasance.com
@@ -37,6 +38,7 @@ LDFLAGS += -X $(PREFIX).controllerTag=$(CONTROLLER_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).natsTag=$(NATS_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).repo=$(IMAGE_REGISTRY)
 LDFLAGS += -X $(PREFIX).componentLabelDomain=$(OPERATOR_COMPONENT_LABEL_DOMAIN)
+LDFLAGS += -X $(API_PACKAGE).group=$(OPERATOR_CRD_GROUP)
 
 export CGO_ENABLED ?= 0
 ifeq (${DEBUG},)
@@ -80,6 +82,11 @@ uninstall: manifests kustomize ## Uninstall CRDs from a cluster
 deploy: manifests kustomize ## Deploy controller in the configured Kubernetes cluster in ~/.kube/config
 	cd config/operator && $(KUSTOMIZE) edit set image ghcr.io/datasance/operator=$(IMG)
 	$(KUSTOMIZE) build config/default | $(KUBECTL) apply -f -
+
+# The samples in config/cr and the RBAC rules in config use the source CRD group. Local builds and
+# deployments need an operator with the same group.
+local-prep run: OPERATOR_CRD_GROUP = $(SOURCE_CRD_GROUP)
+deploy local-deploy-operator local-e2e-setup-image: IMAGE_REGISTRY = ghcr.io/datasance
 
 .PHONY: local-prep
 local-prep: install build ## Install CRDs and build operator for local testing (uses KUBECONFIG)
@@ -151,6 +158,14 @@ run: build ## Run operator locally (uses KUBECONFIG, WATCH_NAMESPACE=TEST_NAMESP
 
 .PHONY: test-local
 test-local: local-e2e-setup ## Alias for local-e2e-setup; then run operator and scenarios (see hack/local/README.md)
+
+.PHONY: test-flavor test-flavors
+test-flavors: ## Test that a build of each flavor handles its own CRD group
+	$(MAKE) test-flavor OPERATOR_CRD_GROUP=datasance.com
+	$(MAKE) test-flavor OPERATOR_CRD_GROUP=iofog.org
+
+test-flavor:
+	EXPECT_CRD_GROUP=$(OPERATOR_CRD_GROUP) go test ./apis/... -count=1 -ldflags "$(LDFLAGS)"
 
 manifests: gen controller-gen rbac-manifests ## Generate manifests (optional FLAVOR=datasance|iofog; default both CRD sets)
 ifdef FLAVOR
@@ -228,7 +243,10 @@ gen: controller-gen ## Generate code using controller-gen
 	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./..."
 
 docker:
-	docker build -t $(IMG) .
+	docker build -t $(IMG) \
+		--build-arg IMAGE_REGISTRY=$(IMAGE_REGISTRY) \
+		--build-arg OPERATOR_CRD_GROUP=$(OPERATOR_CRD_GROUP) \
+		--build-arg OPERATOR_COMPONENT_LABEL_DOMAIN=$(OPERATOR_COMPONENT_LABEL_DOMAIN) .
 
 unit: ## Run unit tests
 	set -o pipefail; go list ./... | xargs -n1 go test  $(GOARGS) -v -parallel 1 2>&1 | tee test.txt
@@ -284,8 +302,8 @@ endif
 release-manifests-all: kustomize ## Build manifest tarballs for both flavors (VERSION_TAG required)
 	@test -n "$(VERSION_TAG)" || (echo "VERSION_TAG is required" && exit 1)
 	@chmod +x hack/release-manifests.sh
-	@IMAGE_REGISTRY=$(IMAGE_REGISTRY) hack/release-manifests.sh datasance $(VERSION_TAG)
-	@IMAGE_REGISTRY=$(IMAGE_REGISTRY) hack/release-manifests.sh iofog $(VERSION_TAG)
+	@IMAGE_REGISTRY=ghcr.io/datasance hack/release-manifests.sh datasance $(VERSION_TAG)
+	@IMAGE_REGISTRY=ghcr.io/eclipse-iofog hack/release-manifests.sh iofog $(VERSION_TAG)
 
 release-manifests: kustomize ## Build manifest tarball for one flavor (FLAVOR + VERSION_TAG required)
 	@test -n "$(FLAVOR)" || (echo "FLAVOR is required (datasance|iofog)" && exit 1)
