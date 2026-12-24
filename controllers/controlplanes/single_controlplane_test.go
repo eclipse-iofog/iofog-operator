@@ -44,6 +44,17 @@ func (e *upgradeEnv) reconcileSecond(t *testing.T) (ctrl.Result, *cpv3.ControlPl
 	return result, cp
 }
 
+func (e *upgradeEnv) reconcileSecondUntilDone(t *testing.T) *cpv3.ControlPlane {
+	t.Helper()
+	for range 5 {
+		if result, second := e.reconcileSecond(t); result.IsZero() {
+			return second
+		}
+	}
+	require.Fail(t, "the second ControlPlane doesn't get ready")
+	return nil
+}
+
 // objects returns everything the operator created in the namespace.
 func (e *upgradeEnv) objects(t *testing.T) []client.Object {
 	t.Helper()
@@ -91,19 +102,9 @@ func TestSecondControlPlane_StartsWhenNamespaceIsFree(t *testing.T) {
 	e.addSecond(t)
 	e.reconcileSecond(t)
 
-	// The garbage collector removes the objects of a deleted ControlPlane.
-	require.NoError(t, e.client.Delete(context.Background(), e.controlPlane(t)))
-	for _, o := range e.objects(t) {
-		require.NoError(t, e.client.Delete(context.Background(), o))
-	}
+	e.deleteControlPlane(t, e.controlPlane(t))
 
-	var second *cpv3.ControlPlane
-	for range 5 {
-		var result ctrl.Result
-		if result, second = e.reconcileSecond(t); result.IsZero() {
-			break
-		}
-	}
+	second := e.reconcileSecondUntilDone(t)
 	require.True(t, second.IsReady())
 	require.Empty(t, cond.FindStatusCondition(second.Status.Conditions, "conflict").Message)
 }

@@ -334,6 +334,24 @@ PVCs that an earlier scale-down left behind are removed in the same way on the n
 
 **Scaling down deletes data.** Streams with 3 replicas keep their data on the other servers. A stream with 1 replica that lives on a removed pod is lost. Move such streams or raise their replica count first.
 
+### Messages after a ControlPlane is deleted
+
+When you delete a ControlPlane, two things stay in the namespace: the PVCs `js-data-nats-<N>` and the Secret `nats-jetstream-key-<controlplane-name>`. The messages in the PVCs are encrypted, and only this key can read them.
+
+If you create the ControlPlane again in the same namespace, NATS starts with the old data. Keep these three things the same:
+
+- **Controller database:** it holds the NATS accounts. Without them, nobody can reach the old messages. An external database stays. The embedded SQLite is deleted with the ControlPlane, so the new one has new accounts.
+- **`spec.replicas.nats`:** with a lower number, the operator handles the extra PVCs as a scale-down and deletes them.
+- **ControlPlane name:** another name works, and the operator copies the key. But the name is also the NATS cluster name, and NATS then refuses to raise the replicas of the old streams.
+
+Anyone who can read the Secret and the PVCs can read the messages. To remove the data for good, delete the ControlPlane first and make sure that no other one is in the namespace. Then delete the PVCs and the Secret:
+
+```bash
+kubectl get pvc,secret -n <namespace> -o name | grep -E '/(js-data-nats-[0-9]+|nats-jetstream-key-.+)$' | xargs kubectl delete -n <namespace>
+```
+
+You can also delete the namespace. Volumes with the reclaim policy `Retain` stay in both cases.
+
 ### Registering the NATS hub
 
 This runs in **controller** reconcile when NATS is enabled, after the default router is registered.

@@ -404,7 +404,7 @@ All namespaced objects use standard labels:
 | NATS | ConfigMap | `iofog-nats-config`, `iofog-nats-jwt-bundle` |
 | Each | ServiceAccount, Role, RoleBinding | per microservice |
 
-The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress and ConfigMaps it creates, so deleting it removes them.
+The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress and ConfigMaps it creates, so deleting it removes them. The NATS PVCs and the Secret `nats-jetstream-key-<instance>` stay. See [Messages after a ControlPlane is deleted](./router-and-nats.md#messages-after-a-controlplane-is-deleted).
 
 ---
 
@@ -416,7 +416,7 @@ The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress a
 | `controller-auth-credentials` | Controller reconcile | Updated from the spec on every pass; sets the restart flag |
 | `controller-vault-credentials` | Controller reconcile, when `spec.vault` is set | Updated from the spec on every pass; sets the restart flag |
 | `nats-operator-seed`, `nats-system-account-seed`, `nats-creds-sys-admin-hub` | NATS bootstrap from Controller API | Create/update on NATS reconcile |
-| `nats-jetstream-key-<instance>` | NATS JetStream encryption | Ensured at NATS reconcile |
+| `nats-jetstream-key-<instance>` | NATS JetStream encryption | Created once. Stays when the ControlPlane is deleted |
 
 TLS Secrets for Router/NATS/Controller are described in [Securing the cluster](./securing-cluster.md). Workload layout, config files, and Controller registration are in [Router and NATS](./router-and-nats.md).
 

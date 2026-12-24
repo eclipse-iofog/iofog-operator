@@ -155,6 +155,8 @@ kubectl delete controlplanes --all -n iofog-system
 kubectl delete crd controlplanes.datasance.com    # or controlplanes.iofog.org
 ```
 
+The NATS PVCs `js-data-nats-<N>` and the Secret `nats-jetstream-key-<name>` stay in the namespace, so that a new ControlPlane can read the old messages. Delete both, or the namespace, if you don't need the messages any more.
+
 Helm does not upgrade CRDs on `helm upgrade`. The CRD in this chart is installed with the release.
 
 ## Chart layout

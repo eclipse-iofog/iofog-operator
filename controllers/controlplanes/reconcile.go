@@ -635,6 +635,9 @@ func (r *ControlPlaneReconciler) reconcileRouter(ctx context.Context) op.Reconci
 
 func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconciliation {
 	if !isNatsEnabled(r.cp) {
+		if err := nats.ReleaseJetStreamKeySecret(ctx, r.Client, r.cp.Namespace, r.cp.Name); err != nil {
+			return op.ReconcileWithError(err)
+		}
 		return op.Continue()
 	}
 	namespace := r.cp.Namespace
@@ -695,17 +698,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 	}
 
 	// JetStream key secret
-	_, err = nats.EnsureJetStreamKeySecret(ctx,
-		func(ctx context.Context, nn types.NamespacedName, s *corev1.Secret) error {
-			return r.Client.Get(ctx, nn, s)
-		},
-		func(ctx context.Context, s *corev1.Secret) error {
-			if err := controllerutil.SetControllerReference(&r.cp, s, r.Scheme); err != nil {
-				return err
-			}
-			return r.Client.Create(ctx, s)
-		},
-		namespace, instanceName, natsLabels)
+	jetStreamKey, err := nats.EnsureJetStreamKeySecret(ctx, r.Client, namespace, instanceName, natsLabels)
 	if err != nil {
 		return op.ReconcileWithError(err)
 	}
@@ -778,12 +771,6 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		return op.ReconcileWithError(err)
 	}
 
-	// JetStream key value for server.conf (read from secret)
-	jetStreamKeySecret := &corev1.Secret{}
-	if err := r.Client.Get(ctx, types.NamespacedName{Name: nats.JetStreamKeySecretName(instanceName), Namespace: namespace}, jetStreamKeySecret); err != nil {
-		return op.ReconcileWithError(err)
-	}
-	jetStreamKey := string(jetStreamKeySecret.Data["jsk"])
 	jetStreamPrev := string("")
 
 	// Preserve controller-added cluster routes when merging: get existing server.conf if present.

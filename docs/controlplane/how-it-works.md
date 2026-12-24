@@ -30,7 +30,7 @@ The reconciler watches ControlPlane resources and the LoadBalancer address of th
 - the LoadBalancer address of the `nats` Service changes
 - the reconciler **requeues** itself (LoadBalancer not ready, Controller API not up yet, NATS hub registration retry, and similar)
 
-Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer.
+Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer. The NATS PVCs and the JetStream key Secret have no owner and stay. See [Messages after a ControlPlane is deleted](./router-and-nats.md#messages-after-a-controlplane-is-deleted).
 
 While `status` says **ready**, `reconcileReady` does not recreate workloads. It only checks two things: whether this operator build made the last full update, and whether the NATS certificate covers the LoadBalancer address. If not, the status becomes **updating** and the full deploy path runs. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
 
@@ -235,7 +235,7 @@ The objects of a control plane have fixed names, for example the StatefulSet `na
 kubectl describe controlplane <name> -n <namespace>
 ```
 
-Delete the refused ControlPlane, or create it in another namespace. The operator checks again every 30 seconds. If you delete the older ControlPlane instead, the refused one starts as a new control plane. The PVCs of the old NATS pods stay in the namespace, but the new control plane has another JetStream key and can't read them. The NATS pods can't start until you delete those PVCs, which deletes the messages in them.
+Delete the refused ControlPlane, or create it in another namespace. The operator checks again every 30 seconds. If you delete the older ControlPlane instead, the refused one starts as a new control plane. It uses the NATS PVCs that the older one leaves, and its JetStream key.
 
 ## What a spec change does
 
