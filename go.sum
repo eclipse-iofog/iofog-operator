@@ -1,5 +1,5 @@
-github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261222125847-ba149dbc50e2 h1:SAnyuQ8IUceR3PzXpDyAjGtmQsf3nPlSQx0DRQkz6tg=
-github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261222125847-ba149dbc50e2/go.mod h1:I919NbKyGacqz21cv4czETujqQq1yTsac3AlduuufP8=
+github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261224073604-13bb3ae7824f h1:vlK09IyAH4rNWkRiCn/aRDE0jdWErDXJP1iErBFzRDw=
+github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261224073604-13bb3ae7824f/go.mod h1:I919NbKyGacqz21cv4czETujqQq1yTsac3AlduuufP8=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=

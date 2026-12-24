@@ -691,6 +691,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		SystemAccountJwt:       bootstrapResp.SystemAccountJwt,
 		SystemAccountPublicKey: bootstrapResp.SystemAccountPublicKey,
 		SysUserCredsBase64:     bootstrapResp.SysUserCredsBase64,
+		JWTBundle:              bootstrapResp.JwtBundle,
 	})
 	if err != nil {
 		r.log.Error(err, "NATS bootstrap save secrets failed")
@@ -836,7 +837,7 @@ func (r *ControlPlaneReconciler) reconcileNats(ctx context.Context) op.Reconcili
 		}
 	}
 
-	jwtBundle := nats.NewJWTBundleConfigMap(namespace, natsLabels, map[string]string{bootstrap.SystemAccountPubKey: bootstrap.SystemAccountJWT})
+	jwtBundle := nats.NewJWTBundleConfigMap(namespace, natsLabels, bootstrap)
 	if err := controllerutil.SetControllerReference(&r.cp, jwtBundle, r.Scheme); err != nil {
 		return op.ReconcileWithError(err)
 	}

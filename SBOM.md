@@ -22,7 +22,7 @@ Required 61, optional 2, excluded 91.
 
 | Component | Version | License | Where |
 | --- | --- | --- | --- |
-| github.com/Datasance/iofog-go-sdk/v3 | v3.9.7-0.20261222125847-ba149dbc50e2 | EPL-2.0 | linux-amd64, linux-arm64 |
+| github.com/Datasance/iofog-go-sdk/v3 | v3.9.7-0.20261224073604-13bb3ae7824f | EPL-2.0 | linux-amd64, linux-arm64 |
 | github.com/beorn7/perks | v1.0.1 | MIT | linux-amd64, linux-arm64 |
 | github.com/cespare/xxhash/v2 | v2.3.0 | MIT | linux-amd64, linux-arm64 |
 | github.com/davecgh/go-spew | v1.1.2-0.20180830191138-d8f796af33cc | ISC | linux-amd64, linux-arm64 |

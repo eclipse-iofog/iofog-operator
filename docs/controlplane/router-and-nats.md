@@ -289,7 +289,7 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `mqtt.tls` | `/etc/nats/certs/nats-mqtt-server` (local CA) |
 | `resolver` | `type: full`, `dir: /home/runner/nats/jwt`, interval `2m`, `allow_delete: $NATS_RESOLVER_ALLOW_DELETE` (no `hard_delete`) |
 
-JWT bundle ConfigMap **`iofog-nats-jwt-bundle`**: one key `<systemAccountPublicKey>.jwt` whose value is the system account JWT from bootstrap. Created if missing; an existing ConfigMap is not replaced on the create path (`AlreadyExists` is ignored).
+JWT bundle ConfigMap **`iofog-nats-jwt-bundle`**: the accounts that the hub knows, one key `<accountPublicKey>.jwt` for each. A key `<accountPublicKey>.delete-claim` holds the signed request to delete an account. The operator creates it before the StatefulSet, with all accounts that the Controller returns from bootstrap. An older Controller returns only the system account. The operator does not change an existing ConfigMap. The Controller updates it when accounts change.
 
 Relevant container env (fixed by the operator, not CR fields):
 
