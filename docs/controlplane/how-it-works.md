@@ -36,7 +36,7 @@ While `status` says **ready**, `reconcileReady` does not recreate workloads. It 
 
 ## Status machine
 
-`status.conditions` keeps one condition `True`. The type is `deploying`, `updating`, or `ready`.
+`status.conditions` keeps one condition `True`. The type is `deploying`, `updating`, `ready`, or `conflict`.
 
 ```mermaid
 stateDiagram-v2
@@ -47,6 +47,8 @@ stateDiagram-v2
   ready --> updating: new operator build
   updating --> updating: requeue or error
   updating --> ready: all three Continue
+  [*] --> conflict: older ControlPlane in the namespace
+  conflict --> deploying: older ControlPlane is gone
 ```
 
 `GetCondition` implements the ready-to-updating jump: if the `True` condition’s `observedGeneration` is not the object’s current generation, the effective state is `updating` even before status is rewritten.
@@ -224,6 +226,16 @@ The three goroutines do not wait for each other. Typical first install:
 4. When none of the three asks to requeue, status becomes ready.
 
 A ControlPlane can sit in `deploying` for a while on a cloud LoadBalancer. That is the wait in the steps above, not a stuck controller, as long as operator logs show requeue rather than a hard error.
+
+## One ControlPlane per namespace
+
+The objects of a control plane have fixed names, for example the StatefulSet `nats`. A namespace can therefore hold only one ControlPlane. If there is more than one, the operator manages the oldest and refuses the others. It creates and changes nothing for a refused ControlPlane. It only sets the condition `conflict`, with a message that names the ControlPlane that is already there:
+
+```bash
+kubectl describe controlplane <name> -n <namespace>
+```
+
+Delete the refused ControlPlane, or create it in another namespace. The operator checks again every 30 seconds. If you delete the older ControlPlane instead, the refused one starts as a new control plane. The PVCs of the old NATS pods stay in the namespace, but the new control plane has another JetStream key and can't read them. The NATS pods can't start until you delete those PVCs, which deletes the messages in them.
 
 ## What a spec change does
 
