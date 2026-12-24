@@ -57,6 +57,15 @@ func (r *ControlPlaneReconciler) Reconcile(ctx context.Context, request ctrl.Req
 		return op.RequeueWithError(err)
 	}
 
+	holder, err := r.namespaceHolder(ctx)
+	if err != nil {
+		return op.RequeueWithError(err)
+	}
+	if holder != r.cp.Name {
+		recon := r.refuse(ctx, holder)
+		return recon.Result()
+	}
+
 	// Reconcile based on state
 	reconciler, err := r.getReconcileFunc(ctx)
 	if err != nil {

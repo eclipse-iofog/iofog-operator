@@ -33,6 +33,7 @@ Each ControlPlane instance is identified by `metadata.name` (referred to as the 
 | `deploying` | Initial rollout or recovery from an invalid state |
 | `updating` | `spec` changed (`ObservedGeneration` on the previous condition does not match current generation), a new operator build runs, or the NATS LoadBalancer address changed |
 | `ready` | Control plane components reconciled successfully |
+| `conflict` | An older ControlPlane exists in the namespace, so the operator does nothing for this one. The message names the older one. See [One ControlPlane per namespace](./how-it-works.md#one-controlplane-per-namespace) |
 
 The narrative of the process, watches, and Controller reconcile steps is in [How the operator works](./how-it-works.md). The operator reads the active condition to choose a reconcile path:
 
