@@ -39,9 +39,15 @@ type upgradeEnv struct {
 
 func newUpgradeEnv(t *testing.T) *upgradeEnv {
 	t.Helper()
+	return newUpgradeEnvWithAnswer(t, `{"accessToken":"token"}`)
+}
+
+// newUpgradeEnvWithAnswer sets the answer of the Controller to every call.
+func newUpgradeEnvWithAnswer(t *testing.T, answer string) *upgradeEnv {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"accessToken":"token"}`))
+		_, _ = w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
 

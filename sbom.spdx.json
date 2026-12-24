@@ -7,7 +7,7 @@
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://github.com/eclipse-iofog/iofog-operator/sbom/0e3617f99bbcb2b4266f6c31b0357c3964a815dd9c5a86f1052badfe25936ea1",
+  "documentNamespace": "https://github.com/eclipse-iofog/iofog-operator/sbom/e143dab1d29682b39a53e45c13b34a834ee32c0e1d8f51895d9dba8e52c450f6",
   "extractedLicensingInfos": [],
   "name": "iofog-operator",
   "packages": [
@@ -30,13 +30,13 @@
       "versionInfo": "NOASSERTION"
     },
     {
-      "SPDXID": "SPDXRef-pkg-golang-github.com-Datasance-iofog-go-sdk-v3-v3.9.7-0.20261222125847-ba149dbc50e2",
+      "SPDXID": "SPDXRef-pkg-golang-github.com-Datasance-iofog-go-sdk-v3-v3.9.7-0.20261224073604-13bb3ae7824f",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:golang/github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261222125847-ba149dbc50e2",
+          "referenceLocator": "pkg:golang/github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261224073604-13bb3ae7824f",
           "referenceType": "purl"
         }
       ],
@@ -44,7 +44,7 @@
       "licenseConcluded": "EPL-2.0",
       "licenseDeclared": "EPL-2.0",
       "name": "github.com/Datasance/iofog-go-sdk/v3",
-      "versionInfo": "v3.9.7-0.20261222125847-ba149dbc50e2"
+      "versionInfo": "v3.9.7-0.20261224073604-13bb3ae7824f"
     },
     {
       "SPDXID": "SPDXRef-pkg-golang-github.com-beorn7-perks-v1.0.1",
@@ -1108,7 +1108,7 @@
       "spdxElementId": "SPDXRef-DOCUMENT"
     },
     {
-      "relatedSpdxElement": "SPDXRef-pkg-golang-github.com-Datasance-iofog-go-sdk-v3-v3.9.7-0.20261222125847-ba149dbc50e2",
+      "relatedSpdxElement": "SPDXRef-pkg-golang-github.com-Datasance-iofog-go-sdk-v3-v3.9.7-0.20261224073604-13bb3ae7824f",
       "relationshipType": "DEPENDS_ON",
       "spdxElementId": "SPDXRef-pkg-golang-github.com-eclipse-iofog-iofog-operator-v3"
     },

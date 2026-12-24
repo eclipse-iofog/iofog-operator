@@ -98,5 +98,5 @@ retract (
 	v3.2.1 // Published accidentally.
 )
 
-// Temporary: RemoveNatsHubPeers is not in a released SDK version yet.
-replace github.com/eclipse-iofog/iofog-go-sdk/v3 => github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261222125847-ba149dbc50e2
+// Temporary: RemoveNatsHubPeers and NatsBootstrapResponse.JwtBundle are not in a released SDK version yet.
+replace github.com/eclipse-iofog/iofog-go-sdk/v3 => github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261224073604-13bb3ae7824f

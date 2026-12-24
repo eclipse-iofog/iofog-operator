@@ -26,14 +26,16 @@ func NewNatsConfigMap(namespace, instanceName string, labels map[string]string, 
 	}
 }
 
-// NewJWTBundleConfigMap creates the iofog-nats-jwt-bundle ConfigMap with account JWTs only.
-// Keys are ${accountPublicKey}.jwt (e.g. for system account: ACxxxxx.jwt).
-// At bootstrap pass a single entry: systemAccountPublicKey -> systemAccountJWT.
-func NewJWTBundleConfigMap(namespace string, labels map[string]string, accountJWTs map[string]string) *corev1.ConfigMap {
-	data := make(map[string]string, len(accountJWTs))
-	for pubKey, jwtContent := range accountJWTs {
-		key := pubKey + ".jwt"
-		data[key] = jwtContent
+// NewJWTBundleConfigMap creates the iofog-nats-jwt-bundle ConfigMap. Its keys are the file names for
+// the resolver of the hub, for example ${accountPublicKey}.jwt.
+//
+// The hub needs all accounts at its first start: it restores a stream only if it knows the account.
+// The PVCs can have streams of a deleted ControlPlane. An older Controller sends no bundle, and the
+// hub then starts with the system account only.
+func NewJWTBundleConfigMap(namespace string, labels map[string]string, bootstrap *NatsBootstrapSecrets) *corev1.ConfigMap {
+	data := bootstrap.JWTBundle
+	if len(data) == 0 {
+		data = map[string]string{bootstrap.SystemAccountPubKey + ".jwt": bootstrap.SystemAccountJWT}
 	}
 	return &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{

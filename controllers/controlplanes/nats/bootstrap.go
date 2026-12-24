@@ -29,6 +29,7 @@ type BootstrapFromAPI struct {
 	SystemAccountJwt       string
 	SystemAccountPublicKey string
 	SysUserCredsBase64     string
+	JWTBundle              map[string]string
 }
 
 // Controller-compatible secret names and data keys (see nats-auth-service.js).
@@ -47,6 +48,7 @@ type NatsBootstrapSecrets struct {
 	SystemAccountJWT    string
 	SystemAccountPubKey string // for JWT bundle key ${pubKey}.jwt
 	CredsContent        string
+	JWTBundle           map[string]string // all accounts by file name; empty from an older Controller
 }
 
 // EnsureNatsBootstrapFromController saves NATS bootstrap data from the Controller API into K8s secrets.
@@ -80,6 +82,7 @@ func EnsureNatsBootstrapFromController(ctx context.Context, createSecret func(co
 		SystemAccountJWT:    api.SystemAccountJwt,
 		SystemAccountPubKey: api.SystemAccountPublicKey,
 		CredsContent:        string(credsRaw),
+		JWTBundle:           api.JWTBundle,
 	}, nil
 }
 

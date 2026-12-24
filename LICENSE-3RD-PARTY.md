@@ -247,7 +247,7 @@ Components:
 
 Components:
 
-- github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261222125847-ba149dbc50e2 (EPL-2.0)
+- github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261224073604-13bb3ae7824f (EPL-2.0)
 
 ```
 --- LICENSE ---
