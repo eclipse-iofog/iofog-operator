@@ -3,7 +3,7 @@ module github.com/eclipse-iofog/iofog-operator/v3
 go 1.27.5
 
 require (
-	github.com/eclipse-iofog/iofog-go-sdk/v3 v3.9.6
+	github.com/eclipse-iofog/iofog-go-sdk/v3 v3.9.7-rc.1
 	github.com/go-logr/logr v1.4.2
 	github.com/stretchr/testify v1.9.0
 	k8s.io/api v0.32.1
@@ -97,6 +97,3 @@ retract (
 	v3.2.2 // Published accidentally.
 	v3.2.1 // Published accidentally.
 )
-
-// Temporary: RemoveNatsHubPeers and NatsBootstrapResponse.JwtBundle are not in a released SDK version yet.
-replace github.com/eclipse-iofog/iofog-go-sdk/v3 => github.com/Datasance/iofog-go-sdk/v3 v3.9.7-0.20261224073604-13bb3ae7824f
