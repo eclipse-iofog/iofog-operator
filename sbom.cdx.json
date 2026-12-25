@@ -2,29 +2,6 @@
   "bomFormat": "CycloneDX",
   "components": [
     {
-      "bom-ref": "pkg:golang/github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261224073604-13bb3ae7824f",
-      "licenses": [
-        {
-          "expression": "EPL-2.0"
-        }
-      ],
-      "name": "github.com/Datasance/iofog-go-sdk/v3",
-      "properties": [
-        {
-          "name": "iofog-operator:closures",
-          "value": "linux-amd64,linux-arm64"
-        },
-        {
-          "name": "iofog-operator:import-path",
-          "value": "github.com/eclipse-iofog/iofog-go-sdk/v3"
-        }
-      ],
-      "purl": "pkg:golang/github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261224073604-13bb3ae7824f",
-      "scope": "required",
-      "type": "library",
-      "version": "v3.9.7-0.20261224073604-13bb3ae7824f"
-    },
-    {
       "bom-ref": "pkg:golang/github.com/beorn7/perks@v1.0.1",
       "licenses": [
         {
@@ -80,6 +57,25 @@
       "scope": "required",
       "type": "library",
       "version": "v1.1.2-0.20180830191138-d8f796af33cc"
+    },
+    {
+      "bom-ref": "pkg:golang/github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.7-rc.1",
+      "licenses": [
+        {
+          "expression": "EPL-2.0"
+        }
+      ],
+      "name": "github.com/eclipse-iofog/iofog-go-sdk/v3",
+      "properties": [
+        {
+          "name": "iofog-operator:closures",
+          "value": "linux-amd64,linux-arm64"
+        }
+      ],
+      "purl": "pkg:golang/github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.7-rc.1",
+      "scope": "required",
+      "type": "library",
+      "version": "v3.9.7-rc.1"
     },
     {
       "bom-ref": "pkg:golang/github.com/emicklei/go-restful/v3@v3.11.0",
@@ -1206,10 +1202,10 @@
   "dependencies": [
     {
       "dependsOn": [
-        "pkg:golang/github.com/Datasance/iofog-go-sdk/v3@v3.9.7-0.20261224073604-13bb3ae7824f",
         "pkg:golang/github.com/beorn7/perks@v1.0.1",
         "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
         "pkg:golang/github.com/davecgh/go-spew@v1.1.2-0.20180830191138-d8f796af33cc",
+        "pkg:golang/github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.7-rc.1",
         "pkg:golang/github.com/emicklei/go-restful/v3@v3.11.0",
         "pkg:golang/github.com/evanphx/json-patch/v5@v5.9.11",
         "pkg:golang/github.com/fsnotify/fsnotify@v1.7.0",
@@ -1297,7 +1293,7 @@
       ]
     }
   },
-  "serialNumber": "urn:uuid:96140ccf-4600-5b8f-8687-51e887e354dc",
+  "serialNumber": "urn:uuid:12157965-084d-5e51-8448-261a170920da",
   "specVersion": "1.6",
   "version": 1
 }
