@@ -1,13 +1,14 @@
 package util
 
 import (
+	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
-	"log"
 	"math/big"
 	"net"
 	"strings"
@@ -43,31 +44,44 @@ type CertificateAuthority struct {
 
 type CertificateData map[string][]byte
 
-func decodeDataElement(in []byte, name string) []byte {
-	block, _ := pem.Decode(in)
+// parsePrivateKey reads a PEM private key in PKCS #1, PKCS #8 or EC form. cert-manager and
+// openssl write the last two for CAs that users bring.
+func parsePrivateKey(data []byte) (crypto.Signer, error) {
+	block, _ := pem.Decode(data)
 	if block == nil {
-		log.Fatal("failed to decode PEM block of type " + name)
+		return nil, errors.New("no PEM block")
 	}
-	return block.Bytes
+	if key, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	if key, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
+		return key, nil
+	}
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, errors.New("not a PKCS #1, PKCS #8 or EC private key")
+	}
+	signer, ok := key.(crypto.Signer)
+	if !ok {
+		return nil, fmt.Errorf("unsupported private key type %T", key)
+	}
+	return signer, nil
 }
 
-func getCAFromSecret(secret *corev1.Secret) *CertificateAuthority {
-	if secret == nil || secret.Data == nil {
-		return nil
-	}
-	cert, err := x509.ParseCertificate(decodeDataElement(secret.Data["tls.crt"], "certificate"))
+func getCAFromSecret(secret *corev1.Secret) (*CertificateAuthority, error) {
+	cert, err := DecodeCertificate(secret.Data["tls.crt"])
 	if err != nil {
-		log.Fatal("failed to get CA certificate from secret")
+		return nil, fmt.Errorf("read tls.crt of CA Secret %s: %w", secret.Name, err)
 	}
-	key, err := x509.ParsePKCS1PrivateKey(decodeDataElement(secret.Data["tls.key"], "private key"))
+	key, err := parsePrivateKey(secret.Data["tls.key"])
 	if err != nil {
-		log.Fatal("failed to get CA private key from secret", err)
+		return nil, fmt.Errorf("read tls.key of CA Secret %s: %w", secret.Name, err)
 	}
 	return &CertificateAuthority{
 		Certificate: cert,
 		Key:         key,
 		CrtData:     secret.Data["tls.crt"],
-	}
+	}, nil
 }
 
 // GenerateSecret generates a kubernetes secret.
@@ -76,12 +90,18 @@ func getCAFromSecret(secret *corev1.Secret) *CertificateAuthority {
 // hosts are the host names in the x509 certificate. Comma separated if more than one hostname
 // expiration is when the secret expires, if zero is passed in, the expiration is set to 5 years from now
 // ca is the certificate authority, if nil a ca cert will be created.
-func GenerateSecret(name string, subject string, hosts string, expiration time.Duration, ca *corev1.Secret) corev1.Secret {
-	caCert := getCAFromSecret(ca)
+func GenerateSecret(name string, subject string, hosts string, expiration time.Duration, ca *corev1.Secret) (corev1.Secret, error) {
+	var caCert *CertificateAuthority
+	if ca != nil {
+		var err error
+		if caCert, err = getCAFromSecret(ca); err != nil {
+			return corev1.Secret{}, err
+		}
+	}
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
-		log.Fatalf("failed to generate private key: %s", err)
+		return corev1.Secret{}, fmt.Errorf("generate private key: %w", err)
 	}
 
 	notBefore := time.Now()
@@ -93,7 +113,7 @@ func GenerateSecret(name string, subject string, hosts string, expiration time.D
 	serialNumberLimit := new(big.Int).Lsh(big.NewInt(1), 128)
 	serialNumber, err := rand.Int(rand.Reader, serialNumberLimit)
 	if err != nil {
-		log.Fatalf("failed to generate serial number: %s", err)
+		return corev1.Secret{}, fmt.Errorf("generate serial number: %w", err)
 	}
 
 	template := x509.Certificate{
@@ -133,7 +153,7 @@ func GenerateSecret(name string, subject string, hosts string, expiration time.D
 
 	derBytes, err := x509.CreateCertificate(rand.Reader, &template, parent, publicKey(priv), cakey)
 	if err != nil {
-		log.Fatalf("Failed to create certificate: %s", err)
+		return corev1.Secret{}, fmt.Errorf("create certificate: %w", err)
 	}
 
 	secret := corev1.Secret{
@@ -159,7 +179,7 @@ func GenerateSecret(name string, subject string, hosts string, expiration time.D
 		secret.Data["ca.crt"] = secret.Data["tls.crt"] // self-signed
 	}
 
-	return secret
+	return secret, nil
 }
 
 func DecodeCertificate(data []byte) (*x509.Certificate, error) {

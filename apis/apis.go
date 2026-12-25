@@ -36,10 +36,10 @@ func NewControlPlaneCustomResource() *extsv1.CustomResourceDefinition {
 
 	return &extsv1.CustomResourceDefinition{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: "controlplanes.datasance.com",
+			Name: "controlplanes." + cpv3.GroupVersion.Group,
 		},
 		Spec: extsv1.CustomResourceDefinitionSpec{
-			Group: "datasance.com",
+			Group: cpv3.GroupVersion.Group,
 			Names: extsv1.CustomResourceDefinitionNames{
 				Kind:     "ControlPlane",
 				ListKind: "ControlPlaneList",

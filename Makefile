@@ -18,6 +18,7 @@ GOSEC_SCOPE         := ./...
 
 VERSION = $(shell grep "^version:" PROJECT | head -1 | sed 's/^version: *//' | tr -d '"' | tr -d ' ')
 PREFIX = github.com/eclipse-iofog/iofog-operator/v3/internal/util
+API_PACKAGE = github.com/eclipse-iofog/iofog-operator/v3/apis/controlplanes/v3
 
 # Canonical CRD group in Go source (see apis/*/v3/groupversion_info.go).
 SOURCE_CRD_GROUP = datasance.com
@@ -28,15 +29,16 @@ OPERATOR_COMPONENT_LABEL_DOMAIN ?= iofog.org
 IMAGE_REGISTRY ?= ghcr.io/eclipse-iofog
 
 # Default component image tags
-CONTROLLER_IMAGE_TAG ?= 3.9.6
-ROUTER_IMAGE_TAG ?= 3.9.6
-NATS_IMAGE_TAG ?= 2.15.4
+CONTROLLER_IMAGE_TAG ?= 3.9.7-rc.1
+ROUTER_IMAGE_TAG ?= 3.9.7-rc.1
+NATS_IMAGE_TAG ?= 2.15.4-1-rc.1
 
 LDFLAGS += -X $(PREFIX).routerTag=$(ROUTER_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).controllerTag=$(CONTROLLER_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).natsTag=$(NATS_IMAGE_TAG)
 LDFLAGS += -X $(PREFIX).repo=$(IMAGE_REGISTRY)
 LDFLAGS += -X $(PREFIX).componentLabelDomain=$(OPERATOR_COMPONENT_LABEL_DOMAIN)
+LDFLAGS += -X $(API_PACKAGE).group=$(OPERATOR_CRD_GROUP)
 
 export CGO_ENABLED ?= 0
 ifeq (${DEBUG},)
@@ -45,7 +47,7 @@ GOARGS=-gcflags="all=-N -l"
 endif
 
 # Image URL to use all building/pushing image targets
-VERSION_TAG ?= 3.9.6
+VERSION_TAG ?= 3.9.7-rc.1
 IMG ?= $(IMAGE_REGISTRY)/operator:$(VERSION_TAG)
 BUNDLE_IMG ?= $(IMAGE_REGISTRY)/operator-bundle:$(VERSION_TAG)
 BUNDLE_PACKAGE ?= iofog-operator
@@ -80,6 +82,11 @@ uninstall: manifests kustomize ## Uninstall CRDs from a cluster
 deploy: manifests kustomize ## Deploy controller in the configured Kubernetes cluster in ~/.kube/config
 	cd config/operator && $(KUSTOMIZE) edit set image ghcr.io/datasance/operator=$(IMG)
 	$(KUSTOMIZE) build config/default | $(KUBECTL) apply -f -
+
+# The samples in config/cr and the RBAC rules in config use the source CRD group. Local builds and
+# deployments need an operator with the same group.
+local-prep run: OPERATOR_CRD_GROUP = $(SOURCE_CRD_GROUP)
+deploy local-deploy-operator local-e2e-setup-image: IMAGE_REGISTRY = ghcr.io/datasance
 
 .PHONY: local-prep
 local-prep: install build ## Install CRDs and build operator for local testing (uses KUBECONFIG)
@@ -126,7 +133,7 @@ local-scenarios: ## Run E2E scenarios A, B, C in order (operator must be running
 
 .PHONY: local-deploy-operator
 local-deploy-operator: kustomize create-namespace ## Deploy published operator image (IMG) into TEST_NAMESPACE
-	@test -n "$(IMG)" || (echo "IMG is required, e.g. IMG=ghcr.io/datasance/operator:3.9.6" && exit 1)
+	@test -n "$(IMG)" || (echo "IMG is required, e.g. IMG=ghcr.io/datasance/operator:3.9.7-rc.1" && exit 1)
 	bash $(LOCAL_SCRIPTS)/deploy-operator.sh
 
 .PHONY: local-e2e-setup
@@ -151,6 +158,14 @@ run: build ## Run operator locally (uses KUBECONFIG, WATCH_NAMESPACE=TEST_NAMESP
 
 .PHONY: test-local
 test-local: local-e2e-setup ## Alias for local-e2e-setup; then run operator and scenarios (see hack/local/README.md)
+
+.PHONY: test-flavor test-flavors
+test-flavors: ## Test that a build of each flavor handles its own CRD group
+	$(MAKE) test-flavor OPERATOR_CRD_GROUP=datasance.com
+	$(MAKE) test-flavor OPERATOR_CRD_GROUP=iofog.org
+
+test-flavor:
+	EXPECT_CRD_GROUP=$(OPERATOR_CRD_GROUP) go test ./apis/... -count=1 -ldflags "$(LDFLAGS)"
 
 manifests: gen controller-gen rbac-manifests ## Generate manifests (optional FLAVOR=datasance|iofog; default both CRD sets)
 ifdef FLAVOR
@@ -180,11 +195,13 @@ gen-check: gen manifests-all ## Verify committed CRDs match dual-flavor CRD outp
 fmt: ## Run gofmt against code
 	@gofmt -s -w .
 
+.PHONY: $(GOLANGCI_LINT)
 $(GOLANGCI_LINT):
-	@echo "⬇️  Installing golangci-lint $(GOLANGCI_LINT_VERSION) → $(GOBIN)..."
-	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
-		| sh -s -- -b $(GOBIN) $(GOLANGCI_LINT_VERSION)
-	@echo "✓ golangci-lint $(GOLANGCI_LINT_VERSION) installed"
+	@if [ "$$($(GOLANGCI_LINT) version --short 2>/dev/null)" != "$(GOLANGCI_LINT_VERSION:v%=%)" ]; then \
+		echo "Installing golangci-lint $(GOLANGCI_LINT_VERSION) -> $(GOBIN)..."; \
+		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
+			| sh -s -- -b $(GOBIN) $(GOLANGCI_LINT_VERSION); \
+	fi
 
 .PHONY: install-lint
 install-lint: $(GOLANGCI_LINT) ## Install golangci-lint (pinned to GOLANGCI_LINT_VERSION)
@@ -197,18 +214,14 @@ lint: $(GOLANGCI_LINT) ## Run linters (auto-installs golangci-lint if needed)
 .PHONY: security-code vulncheck quality
 security-code: ## Static Go security analysis (gosec; not in golangci-lint)
 	@echo "🔍 Running Go static security analysis..."
-	@if ! command -v gosec >/dev/null 2>&1; then \
-		echo "⬇️  Installing gosec $(GOSEC_VERSION)..."; \
-		go install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION); \
-	fi
+	@echo "Installing gosec $(GOSEC_VERSION) with $$(go env GOVERSION)..."
+	@go install github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION)
 	@gosec -exclude=G101 -exclude-generated $(GOSEC_SCOPE)
 
 vulncheck: ## Dependency vulnerability scan (govulncheck + go mod verify)
 	@echo "🔐 Running govulncheck..."
-	@if ! command -v govulncheck >/dev/null 2>&1; then \
-		echo "⬇️  Installing govulncheck $(GOVULNCHECK_VERSION)..."; \
-		go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION); \
-	fi
+	@echo "Installing govulncheck $(GOVULNCHECK_VERSION) with $$(go env GOVERSION)..."
+	@go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 	@govulncheck ./...
 	@echo "🔍 Verifying module integrity..."
 	@go mod verify
@@ -230,7 +243,10 @@ gen: controller-gen ## Generate code using controller-gen
 	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./..."
 
 docker:
-	docker build -t $(IMG) .
+	docker build -t $(IMG) \
+		--build-arg IMAGE_REGISTRY=$(IMAGE_REGISTRY) \
+		--build-arg OPERATOR_CRD_GROUP=$(OPERATOR_CRD_GROUP) \
+		--build-arg OPERATOR_COMPONENT_LABEL_DOMAIN=$(OPERATOR_COMPONENT_LABEL_DOMAIN) .
 
 unit: ## Run unit tests
 	set -o pipefail; go list ./... | xargs -n1 go test  $(GOARGS) -v -parallel 1 2>&1 | tee test.txt
@@ -265,16 +281,11 @@ ifeq (, $(shell which kubectl))
 	}
 endif
 
-controller-gen: ## Install controller-gen
-ifeq (, $(shell which controller-gen))
-	@{ \
-	set -e ;\
-	go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.3 ;\
-	}
-CONTROLLER_GEN=$(GOBIN)/controller-gen
-else
-CONTROLLER_GEN=$(shell which controller-gen)
-endif
+CONTROLLER_GEN := $(GOBIN)/controller-gen
+
+.PHONY: controller-gen
+controller-gen: ## Install controller-gen v0.17.3, built with the current Go
+	@go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.3
 
 kustomize: ## Install kustomize
 ifeq (, $(shell which kustomize))
@@ -291,8 +302,8 @@ endif
 release-manifests-all: kustomize ## Build manifest tarballs for both flavors (VERSION_TAG required)
 	@test -n "$(VERSION_TAG)" || (echo "VERSION_TAG is required" && exit 1)
 	@chmod +x hack/release-manifests.sh
-	@IMAGE_REGISTRY=$(IMAGE_REGISTRY) hack/release-manifests.sh datasance $(VERSION_TAG)
-	@IMAGE_REGISTRY=$(IMAGE_REGISTRY) hack/release-manifests.sh iofog $(VERSION_TAG)
+	@IMAGE_REGISTRY=ghcr.io/datasance hack/release-manifests.sh datasance $(VERSION_TAG)
+	@IMAGE_REGISTRY=ghcr.io/eclipse-iofog hack/release-manifests.sh iofog $(VERSION_TAG)
 
 release-manifests: kustomize ## Build manifest tarball for one flavor (FLAVOR + VERSION_TAG required)
 	@test -n "$(FLAVOR)" || (echo "FLAVOR is required (datasance|iofog)" && exit 1)

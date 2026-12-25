@@ -3,10 +3,10 @@
 name: ""
 
 images:
-  operator: "ghcr.io/datasance/operator:3.9.6"
-  controller: "ghcr.io/datasance/controller:3.9.6"
-  router: "ghcr.io/datasance/router:3.9.6"
-  nats: "ghcr.io/datasance/nats:2.15.4"
+  operator: "ghcr.io/datasance/operator:3.9.7-rc.1"
+  controller: "ghcr.io/datasance/controller:3.9.7-rc.1"
+  router: "ghcr.io/datasance/router:3.9.7-rc.1"
+  nats: "ghcr.io/datasance/nats:2.15.4-1-rc.1"
   # pullSecret is applied to the operator pod and to Controller, Router, and NATS.
   pullSecret: ""
 
@@ -87,10 +87,6 @@ services:
       leafPort: 7422
       mqttPort: 8883
       httpPort: 8222
-  natsServer:
-    type: ClusterIP
-    annotations: null
-    externalTrafficPolicy: "auto"
 
 controller:
   logLevel: info

@@ -53,7 +53,16 @@ trap restore_kustomization EXIT
 	cd config/operator
 	kustomize edit set image "ghcr.io/datasance/operator=${IMG}"
 )
-kustomize build config/default >"${STAGE}/operator/install.yaml"
+# The RBAC rules in the source name the Datasance CRD group.
+kustomize build config/default |
+	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" >"${STAGE}/operator/install.yaml"
+
+for kind in ServiceAccount Role RoleBinding; do
+	grep -qx "kind: ${kind}" "${STAGE}/operator/install.yaml" || {
+		echo "install.yaml has no ${kind} for the operator" >&2
+		exit 1
+	}
+done
 
 tar -czf "$ARCHIVE" -C dist "$(basename "$STAGE")"
 echo "Created ${ARCHIVE}"

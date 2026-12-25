@@ -24,18 +24,19 @@ Field-by-field CR reference: [ControlPlane CRD](./controlplane-crd.md). Router a
 | Metrics | `--metrics-addr`, default `:8080` |
 | Controllers | One: `ControlPlaneReconciler` |
 
-The reconciler is registered with `For(&ControlPlane{})` only. It does **not** watch Deployments, Secrets, or Services as secondary resources. A reconcile runs when:
+The reconciler watches ControlPlane resources and the LoadBalancer address of the `nats` Service. It does **not** watch Deployments, Secrets, or other Services. A reconcile runs when:
 
 - a ControlPlane is created, updated, or deleted
+- the LoadBalancer address of the `nats` Service changes
 - the reconciler **requeues** itself (LoadBalancer not ready, Controller API not up yet, NATS hub registration retry, and similar)
 
-Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer.
+Owned objects are garbage-collected when the ControlPlane is deleted, because the operator sets an owner reference on the resources it creates. There is no extra finalizer. The NATS PVCs and the JetStream key Secret have no owner and stay. See [Messages after a ControlPlane is deleted](./router-and-nats.md#messages-after-a-controlplane-is-deleted).
 
-While `status` says **ready**, `reconcileReady` returns immediately and does not recreate workloads. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
+While `status` says **ready**, `reconcileReady` does not recreate workloads. It only checks two things: whether this operator build made the last full update, and whether the NATS certificate covers the LoadBalancer address. If not, the status becomes **updating** and the full deploy path runs. The next spec change bumps `metadata.generation`. On the following reconcile the operator treats the object as **updating** and runs the full deploy path again.
 
 ## Status machine
 
-`status.conditions` keeps one condition `True`. The type is `deploying`, `updating`, or `ready`.
+`status.conditions` keeps one condition `True`. The type is `deploying`, `updating`, `ready`, or `conflict`.
 
 ```mermaid
 stateDiagram-v2
@@ -43,8 +44,11 @@ stateDiagram-v2
   deploying --> deploying: requeue or error
   deploying --> ready: router, nats, and controller all Continue
   ready --> updating: spec generation changed
+  ready --> updating: new operator build
   updating --> updating: requeue or error
   updating --> ready: all three Continue
+  [*] --> conflict: older ControlPlane in the namespace
+  conflict --> deploying: older ControlPlane is gone
 ```
 
 `GetCondition` implements the ready-to-updating jump: if the `True` condition’s `observedGeneration` is not the object’s current generation, the effective state is `updating` even before status is rewritten.
@@ -81,7 +85,7 @@ All names are in the ControlPlane namespace. Labels include `app.kubernetes.io/n
 | PVC | `controller-sqlite` | When `spec.database.host` is empty |
 | Deployment | `controller` | Always. Updated in place when it already exists |
 
-The Controller Role allows the pod to manage ConfigMaps and Services, read Secrets, get/list/watch StatefulSets, and update/patch the StatefulSet named `nats`. That is how the Controller process (not the operator) can adjust NATS after bootstrap. The operator itself uses the service account installed with the operator manifests.
+The Controller Role allows the pod to manage ConfigMaps and Services, read Secrets, and get/list/watch StatefulSets. The Controller process adjusts NATS after bootstrap through its ConfigMaps and only reads the StatefulSet. The operator itself uses the service account installed with the operator manifests.
 
 The pod runs as UID, GID and fsGroup **10000**. Image pull policy is `Always`. Replicas default to **1** when `spec.replicas.controller` is 0. More than one replica needs an external database; SQLite uses a recreate strategy and a single PVC.
 
@@ -223,6 +227,16 @@ The three goroutines do not wait for each other. Typical first install:
 
 A ControlPlane can sit in `deploying` for a while on a cloud LoadBalancer. That is the wait in the steps above, not a stuck controller, as long as operator logs show requeue rather than a hard error.
 
+## One ControlPlane per namespace
+
+The objects of a control plane have fixed names, for example the StatefulSet `nats`. A namespace can therefore hold only one ControlPlane. If there is more than one, the operator manages the oldest and refuses the others. It creates and changes nothing for a refused ControlPlane. It only sets the condition `conflict`, with a message that names the ControlPlane that is already there:
+
+```bash
+kubectl describe controlplane <name> -n <namespace>
+```
+
+Delete the refused ControlPlane, or create it in another namespace. The operator checks again every 30 seconds. If you delete the older ControlPlane instead, the refused one starts as a new control plane. It uses the NATS PVCs that the older one leaves, and its JetStream key.
+
 ## What a spec change does
 
 1. You change the ControlPlane spec. `metadata.generation` increases.
@@ -232,6 +246,17 @@ A ControlPlane can sit in `deploying` for a while on a cloud LoadBalancer. That 
 5. Status returns to `ready` with `observedGeneration` set to the new generation.
 
 Editing a Secret directly, without changing the ControlPlane, does **not** by itself schedule a reconcile, because Secrets are not watched. Change the CR when you need the operator to run again.
+
+## What an operator upgrade does
+
+After each full update, the operator writes the annotation `<domain>/reconciled-by` on the ControlPlane, where `<domain>` is the API group. The value is the spec generation and an ID of the operator build, for example `3/9f2c41d07ab35e18`. When a new operator finds another value on a ready ControlPlane, it runs the full deploy path once. This covers an operator-only upgrade, and a spec change that the old operator still handled while it was being replaced.
+
+- Pods restart only if their settings changed. NATS pods restart one at a time.
+- Image tags in `spec.images` stay. A component without a tag moves to the default of the new operator, so set the tags or upgrade everything together.
+- Manual changes to objects that the operator manages are overwritten. This includes the replica count of the `nats` StatefulSet: a scale-down deletes the PVCs of the removed pods, so set `spec.replicas.nats` first.
+- A restart of the same operator build does nothing. The ID differs between CPU architectures, so a move to a node with another one runs the deploy path once, with the same result.
+
+Run only one operator for a namespace. Two different builds, for example an installed operator and `make run`, would update the same ControlPlane in turns without end.
 
 ## Code map
 

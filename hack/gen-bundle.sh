@@ -18,7 +18,8 @@ if [[ -z "$FLAVOR" || -z "$VERSION" ]]; then
 fi
 
 case "$FLAVOR" in
-datasance | iofog) ;;
+datasance) GROUP="datasance.com" ;;
+iofog) GROUP="iofog.org" ;;
 *)
 	echo "FLAVOR must be datasance or iofog" >&2
 	exit 1
@@ -53,8 +54,16 @@ operator-sdk generate kustomize manifests -q
 
 rm -rf bundle/manifests bundle/metadata
 
+# The RBAC rules in the source name the Datasance CRD group.
 kustomize build --load-restrictor LoadRestrictionsNone "config/manifests/overlays/${FLAVOR}" |
+	sed "s|^\( *- \)datasance\.com$|\1${GROUP}|" |
 	operator-sdk generate bundle -q --overwrite --version "$VERSION" "${METADATA_OPTS[@]}"
+
+# OLM creates the ServiceAccount of the operator only from the permissions in the CSV.
+grep -q "^      permissions:" bundle/manifests/iofog-operator.clusterserviceversion.yaml || {
+	echo "the bundle has no permissions for the operator" >&2
+	exit 1
+}
 
 operator-sdk bundle validate ./bundle
 echo "Bundle generated for FLAVOR=${FLAVOR} VERSION=${VERSION}"

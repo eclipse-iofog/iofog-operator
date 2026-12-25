@@ -15,6 +15,7 @@ const (
 	conditionReady     = "ready"
 	conditionDeploying = "deploying"
 	conditionUpdating  = "updating"
+	conditionConflict  = "conflict"
 )
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
@@ -113,6 +114,7 @@ type Services struct {
 	Controller Service `json:"controller,omitempty"`
 	Router     Service `json:"router,omitempty"`
 	Nats       Service `json:"nats,omitempty"`
+	// NatsServer is deprecated and ignored. The operator no longer creates the nats-server Service; the NATS client port is on the nats Service, configured by services.nats.
 	NatsServer Service `json:"natsServer,omitempty"`
 }
 
@@ -353,6 +355,7 @@ func (cp *ControlPlane) setCondition(conditionType string, log *logr.Logger) {
 		if condition.Status == metav1.ConditionTrue {
 			condition.Status = metav1.ConditionFalse
 			condition.Reason = fmt.Sprintf("transition_to_%s", conditionType)
+			condition.Message = ""
 			condition.LastTransitionTime = now
 			condition.ObservedGeneration = cp.ObjectMeta.Generation
 		}
@@ -383,6 +386,21 @@ func (cp *ControlPlane) SetConditionReady(log *logr.Logger) {
 
 func (cp *ControlPlane) SetConditionUpdating(log *logr.Logger) {
 	cp.setCondition(conditionUpdating, log)
+}
+
+// SetConditionConflict reports that another ControlPlane holds the namespace. It returns false when
+// the status already says so. Once the namespace is free, the operator starts from deploying.
+func (cp *ControlPlane) SetConditionConflict(message string) bool {
+	current := cond.FindStatusCondition(cp.Status.Conditions, conditionConflict)
+	if current != nil && current.Status == metav1.ConditionTrue && current.Message == message &&
+		current.ObservedGeneration == cp.Generation {
+		return false
+	}
+	cp.setCondition(conditionConflict, nil)
+	current = cond.FindStatusCondition(cp.Status.Conditions, conditionConflict)
+	current.Reason = "namespace_in_use"
+	current.Message = message
+	return true
 }
 
 func (cp *ControlPlane) GetCondition() string {

@@ -175,8 +175,7 @@ Edge nodes and tools then learn the router endpoint from the Controller, not by 
 |------|------|--------|
 | StatefulSet | `nats` | `serviceName: nats-headless`. Replicas = `spec.replicas.nats`, minimum **2** |
 | Service | `nats-headless` | `ClusterIP: None`. All NATS ports. Pod DNS `nats-0.nats-headless`, `nats-1.nats-headless`, … |
-| Service | `nats` | Type from `spec.services.nats` (reconcile default **LoadBalancer** if type is empty). Ports: cluster, leaf, mqtt |
-| Service | `nats-server` | Type from `spec.services.natsServer`. Empty type is **ClusterIP**. Ports: **client** and **monitor** only |
+| Service | `nats` | Type from `spec.services.nats` (reconcile default **LoadBalancer** if type is empty). Ports: client, cluster, leaf, mqtt |
 | ConfigMap | `iofog-nats-config` | Key `server.conf` |
 | ConfigMap | `iofog-nats-jwt-bundle` | Account JWT files |
 | PVC template | `js-data` | JetStream file store. Default size **10Gi** |
@@ -188,11 +187,11 @@ Run-as user/group/fsGroup is **10000**.
 
 | Name | Port | Where it is exposed |
 |------|------|---------------------|
-| client | **4222** | Headless and `nats-server`. Not on Service `nats` |
+| client | **4222** | Headless and Service `nats`. TLS required |
 | cluster | **6222** | Headless and Service `nats` |
 | leaf | **7422** | Headless and Service `nats` |
 | mqtt | **8883** | Headless and Service `nats` |
-| monitor | **8222** | Headless and `nats-server`. HTTP `/healthz?js-enabled-only=true` |
+| monitor | **8222** | Headless only, because it is plain HTTP and shows connection details. HTTP `/healthz?js-enabled-only=true` |
 
 These ports are compiled into the NATS container env and into `server.conf`. `spec.ingresses.nats.*Port` does **not** change the in-cluster listeners. Those fields are used when **registering the hub** (and the leaf **advertise** host:port uses the ingress leaf port when it is greater than 0).
 
@@ -217,26 +216,26 @@ If the Controller is not ready yet, NATS reconcile requeues. That is expected wh
 
 ### NATS certificates
 
-Checked independently. A missing Secret is generated; an existing Secret is left as-is.
+Checked independently. A missing Secret is generated. A server certificate that the operator created is reissued in place when its SANs no longer match. CA Secrets and server certificates you created are left as they are.
 
 | Secret | Role | Signed by |
 |--------|------|-----------|
 | `nats-site-ca` | Site CA | self-signed when generated |
 | `default-nats-local-ca` | Local CA | self-signed when generated |
-| `nats-site-server` | Client, cluster, and leaf TLS | `nats-site-ca` |
-| `nats-mqtt-server` | MQTT TLS | `default-nats-local-ca` |
+| `nats-site-server` | Cluster and leaf TLS | `nats-site-ca` |
+| `nats-mqtt-server` | Client port and MQTT TLS | `default-nats-local-ca` |
 
 Common names: `iofog-nats` (site server), `iofog-nats-mqtt` (MQTT).
 
-SANs (same list for both server certs) include:
+SANs of both server certificates:
 
-- `nats-0.nats-headless`, `nats-1.nats-headless`, … for each replica
-- `*.nats-headless.<namespace>.svc.cluster.local`
+- `*.nats-headless.<namespace>.svc.cluster.local`, which covers every hub pod
 - `nats.<namespace>.svc.cluster.local`
-- `nats-server.<namespace>.svc.cluster.local`
 - the external address when known (LoadBalancer host of Service `nats`, or `ingresses.nats.address`)
 
-Server Secrets are annotated `datasance.com/nats-replicas`. If `spec.replicas.nats` changes, the operator **deletes** `nats-site-server` and `nats-mqtt-server` and recreates them so SANs match the new replica count. CA Secrets are not deleted.
+`nats-mqtt-server` also has `localhost` and `127.0.0.1`, for the NATS wrapper in the pod. Clients inside the cluster must use the full name `nats.<namespace>.svc.cluster.local`. Short names such as `nats` are not in the certificate. The cluster domain must be `cluster.local`.
+
+When the external address changes, the operator writes a new key and certificate into the existing Secrets and NATS loads them without a pod restart. A replica change needs no new certificate.
 
 External address for SANs:
 
@@ -268,6 +267,7 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `server.conf` setting | Value the operator writes |
 |-----------------------|---------------------------|
 | `port` | 4222 |
+| `tls` | `/etc/nats/certs/nats-mqtt-server` (local CA). Clients without TLS are refused |
 | `http_port` | 8222 |
 | `operator` | Operator JWT from bootstrap |
 | `system_account` | System account public key from bootstrap |
@@ -279,16 +279,17 @@ ConfigMap **`iofog-nats-config`**, key **`server.conf`**, is **rewritten on ever
 | `cluster.name` | ControlPlane **metadata.name** |
 | `cluster.port` | 6222 |
 | `cluster.no_advertise` | `true` |
-| `cluster.routes` | `nats://nats-<i>.nats-headless:6222` for each replica, **plus** any non-ordinal routes already in the ConfigMap (for example routes the Controller added for edge nodes). Operator ordinals are replaced, not duplicated |
+| `cluster.advertise` | `$NATS_CLUSTER_ADVERTISE`, the full pod name with port 6222. Other servers use it to connect to the pod |
+| `cluster.routes` | `nats://nats-<i>.nats-headless.<namespace>.svc.cluster.local:6222` for each replica, **plus** any non-ordinal routes already in the ConfigMap (for example routes the Controller added for edge nodes). Operator ordinals are replaced, not duplicated |
 | `cluster.tls` | files under `/etc/nats/certs/nats-site-server` (`ca.crt`, `tls.crt`, `tls.key`), `verify: true`, `handshake_first: true` |
 | `leafnodes.port` | 7422 |
 | `leafnodes.advertise` | `<external-address>:<leafPort>` when an external address exists. `leafPort` is `ingresses.nats.leafPort` if &gt; 0, otherwise **7422**. Omitted when there is no external address |
 | `leafnodes.tls` | same site server cert as cluster |
 | `mqtt.port` | 8883 |
 | `mqtt.tls` | `/etc/nats/certs/nats-mqtt-server` (local CA) |
-| `resolver` | `type: full`, `dir: /home/runner/nats/jwt`, interval `2m` |
+| `resolver` | `type: full`, `dir: /home/runner/nats/jwt`, interval `2m`, `allow_delete: $NATS_RESOLVER_ALLOW_DELETE` (no `hard_delete`) |
 
-JWT bundle ConfigMap **`iofog-nats-jwt-bundle`**: one key `<systemAccountPublicKey>.jwt` whose value is the system account JWT from bootstrap. Created if missing; an existing ConfigMap is not replaced on the create path (`AlreadyExists` is ignored).
+JWT bundle ConfigMap **`iofog-nats-jwt-bundle`**: the accounts that the hub knows, one key `<accountPublicKey>.jwt` for each. A key `<accountPublicKey>.delete-claim` holds the signed request to delete an account. The operator creates it before the StatefulSet, with all accounts that the Controller returns from bootstrap. An older Controller returns only the system account. The operator does not change an existing ConfigMap. The Controller updates it when accounts change.
 
 Relevant container env (fixed by the operator, not CR fields):
 
@@ -300,10 +301,56 @@ Relevant container env (fixed by the operator, not CR fields):
 | `NATS_TLS_DIR` | `/etc/nats/certs` |
 | `NATS_CERT_NAME` | `nats-site-server` |
 | `NATS_MQTT_CERT_NAME` | `nats-mqtt-server` |
+| `NATS_CA_PATH` | `/etc/nats/certs/nats-mqtt-server/ca.crt`. The wrapper's own clients use it to connect to `127.0.0.1:4222` with TLS |
 | `NATS_SYS_USER_CRED_PATH` | `/etc/nats/creds/admin-hub.creds` |
 | `JETSTREAM_KEY` | from Secret key `jsk` |
+| `NATS_CLUSTER_ADVERTISE` | `<pod>.nats-headless.<namespace>.svc.cluster.local:6222` |
+| `NATS_RESOLVER_ALLOW_DELETE` | `true` |
 
-**Scale-down:** if the live StatefulSet has more replicas than desired, the operator sets pod annotation `kubectl.kubernetes.io/restartedAt` so NATS restarts and drops removed cluster routes. Scale-up does not add that annotation.
+**Account deletion:** `allow_delete` comes from env `NATS_RESOLVER_ALLOW_DELETE`, which the operator sets to `true`. With it, NATS accepts an operator-signed delete request on `$SYS.REQ.CLAIMS.DELETE`: it disconnects the account's clients, disables JetStream for it, and keeps the signed claim as `<account>.jwt.deleted`, so an old JWT can't bring the account back. nats-server can't reload a change to `allow_delete`. Because the value lives in the pod template, a change rolls the StatefulSet one pod at a time (highest ordinal first, each pod Ready before the next). Until a pod is replaced, its NATS wrapper logs that the mounted `server.conf` is invalid (the variable is not set in that pod) and keeps running with the loaded config.
+
+**Rollout with a broken pod:** the StatefulSet waits for every pod to be ready before it replaces one, so a pod that can't run with its old settings would block the rollout. The operator deletes a hub pod when all of these are true:
+
+- The pod has an older StatefulSet revision.
+- The pod isn't ready.
+- Its container crash-loops or can't start, for example `CrashLoopBackOff`, `CreateContainerConfigError` or `ImagePullBackOff`.
+
+The StatefulSet then creates the pod again with the new settings. The operator deletes one pod at a time and keeps the PVC. It never deletes a pod that is ready, still starting, or on the current revision. The ControlPlane stays **updating** until no pod of an older revision is left. If the new pods can't start either, for example because of a wrong image, it stays **updating** until you correct the spec.
+
+**Scaling:** a replica change updates the routes in `server.conf`. NATS reloads them, so pods that stay are not restarted.
+
+**Scale-down:** the operator removes one pod at a time, highest ordinal first. For each pod it:
+
+1. Lowers the StatefulSet by one and waits until the pod is gone.
+2. Asks the Controller to remove the server from the JetStream cluster (`POST /api/v3/nats/hub/peers/remove`). It repeats the call every 10 seconds until it succeeds.
+3. Deletes the PVC `js-data-nats-<N>`.
+
+The ControlPlane stays **updating** until the last step is done. If it does not finish, the operator log shows the Controller's reason after `Could not remove JetStream peers yet`. Two reasons do not clear by waiting:
+
+- **No JetStream leader:** more servers are gone than JetStream can lose, for example after an earlier scale-down from 5 to 2. Set `spec.replicas.nats` back to the earlier size while the PVCs still exist, wait until the pods are ready, then scale down again.
+- **Name still in use:** an agent runs a NATS server named `nats-<N>`. Remove that agent's NATS server first.
+
+PVCs that an earlier scale-down left behind are removed in the same way on the next pass.
+
+**Scaling down deletes data.** Streams with 3 replicas keep their data on the other servers. A stream with 1 replica that lives on a removed pod is lost. Move such streams or raise their replica count first.
+
+### Messages after a ControlPlane is deleted
+
+When you delete a ControlPlane, two things stay in the namespace: the PVCs `js-data-nats-<N>` and the Secret `nats-jetstream-key-<controlplane-name>`. The messages in the PVCs are encrypted, and only this key can read them.
+
+If you create the ControlPlane again in the same namespace, NATS starts with the old data. Keep these three things the same:
+
+- **Controller database:** it holds the NATS accounts. Without them, nobody can reach the old messages. An external database stays. The embedded SQLite is deleted with the ControlPlane, so the new one has new accounts.
+- **`spec.replicas.nats`:** with a lower number, the operator handles the extra PVCs as a scale-down and deletes them.
+- **ControlPlane name:** another name works, and the operator copies the key. But the name is also the NATS cluster name, and NATS then refuses to raise the replicas of the old streams.
+
+Anyone who can read the Secret and the PVCs can read the messages. To remove the data for good, delete the ControlPlane first and make sure that no other one is in the namespace. Then delete the PVCs and the Secret:
+
+```bash
+kubectl get pvc,secret -n <namespace> -o name | grep -E '/(js-data-nats-[0-9]+|nats-jetstream-key-.+)$' | xargs kubectl delete -n <namespace>
+```
+
+You can also delete the namespace. Volumes with the reclaim policy `Retain` stay in both cases.
 
 ### Registering the NATS hub
 
@@ -359,8 +406,7 @@ Router pod
 NATS pod nats-0 / nats-1
   server.conf     -> ports, JWT, JetStream, cluster routes, TLS paths
   Secrets         -> nats-site-server, nats-mqtt-server, creds, jetstream key
-  Service nats    -> 6222 / 7422 / 8883 (and LB or ingress host for advertise + hub)
-  Service nats-server -> 4222 / 8222
+  Service nats    -> 4222 / 6222 / 7422 / 8883 (and LB or ingress host for advertise + hub)
         |
         +--> GET /nats/bootstrap (operator stores JWT and creds)
         +--> UpsertNatsHub(host, ports) on Controller

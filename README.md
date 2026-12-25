@@ -71,6 +71,8 @@ kubectl apply -f "manifests-${FLAVOR}-${VERSION}/crds/"
 kubectl apply -f "manifests-${FLAVOR}-${VERSION}/operator/install.yaml"
 ```
 
+`install.yaml` installs the operator with its ServiceAccount and Role into the current namespace. The operator handles only the ControlPlanes in that namespace.
+
 Then edit `manifests-*/samples/controlplane.yaml` for your cluster and apply it.
 
 ### OLM
@@ -109,7 +111,7 @@ Work on the `develop` branch of the mirror (feature branches `operator/<plan>-<t
 
 ```bash
 make quality    # lint, gosec and govulncheck
-make build
+make build      # Eclipse ioFog; for Datasance add OPERATOR_CRD_GROUP=datasance.com
 make test
 make run        # off-cluster; uses KUBECONFIG and WATCH_NAMESPACE
 ```

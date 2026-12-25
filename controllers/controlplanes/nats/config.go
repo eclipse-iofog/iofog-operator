@@ -31,8 +31,28 @@ const (
 	JWTBundleCMName     = "iofog-nats-jwt-bundle"
 	HeadlessServiceName = "nats-headless"
 	ClientServiceName   = "nats"
-	ServerServiceName   = "nats-server"
+	// ServerServiceName is the Service that earlier versions created for the plain client port.
+	// The operator deletes it.
+	ServerServiceName = "nats-server"
 )
+
+// ResolverAllowDeleteEnv is the hub container env var that sets resolver allow_delete in
+// server.conf. nats-server can't reload a change to allow_delete, and every hub pod mounts
+// the same ConfigMap. Taking the value from the pod template means a change rolls the
+// StatefulSet one pod at a time; a literal value in the ConfigMap would make every pod's
+// wrapper restart nats-server at the same moment.
+const ResolverAllowDeleteEnv = "NATS_RESOLVER_ALLOW_DELETE"
+
+// ClusterAdvertiseEnv is the hub container env var that sets cluster advertise in server.conf. The
+// value differs per pod, and every hub pod mounts the same ConfigMap.
+const ClusterAdvertiseEnv = "NATS_CLUSTER_ADVERTISE"
+
+// PodClusterAdvertise returns the address that a hub pod gives other servers for its routes. It is
+// the name in cluster.routes, so the certificate covers it and the other hub pods recognize their
+// configured route. Without it, servers pass on the pod IP, which the certificate doesn't cover.
+func PodClusterAdvertise(podName, namespace string) string {
+	return fmt.Sprintf("%s.%s:%d", podName, podRouteHosts(HeadlessServiceName, namespace)[0], DefaultClusterPort)
+}
 
 // JetStream key secret name suffix: nats-jetstream-key-<controlplane-name>
 func JetStreamKeySecretName(controlplaneName string) string {
@@ -65,8 +85,16 @@ func ToNatsSize(s string) string {
 // $NATS_CLUSTER_ROUTES$, $NATS_TLS_DIR$, $NATS_CERT_NAME$, $NATS_MQTT_CERT_NAME$,
 // $NATS_LEAF_PORT$, $NATS_LEAF_ADVERTISE$, $NATS_CLUSTER_PORT$, $NATS_MQTT_PORT$, $NATS_JWT_DIR$, $CONTROLLER_NAME$,
 // $MAX_MEMORY_STORE$, $MAX_FILE_STORE$.
+// $NATS_RESOLVER_ALLOW_DELETE and $NATS_CLUSTER_ADVERTISE are left in the file; nats-server reads
+// them from the container env (see ResolverAllowDeleteEnv and ClusterAdvertiseEnv).
 const serverConfTemplate = `port: $NATS_SERVER_PORT$
 server_name: $SELFNAME
+tls: {
+  ca_file: "$NATS_TLS_DIR$/$NATS_MQTT_CERT_NAME$/ca.crt"
+  cert_file: "$NATS_TLS_DIR$/$NATS_MQTT_CERT_NAME$/tls.crt"
+  key_file: "$NATS_TLS_DIR$/$NATS_MQTT_CERT_NAME$/tls.key"
+  timeout: "3s"
+}
 pid_file: /home/runner/run/nats.pid
 http_port: $NATS_HTTP_PORT$
 
@@ -90,6 +118,7 @@ cluster: {
   name: $CONTROLLER_NAME$
   port: $NATS_CLUSTER_PORT$
   no_advertise: true
+  advertise: $NATS_CLUSTER_ADVERTISE
   routes: $NATS_CLUSTER_ROUTES$
   tls: {
     ca_file: "$NATS_TLS_DIR$/$NATS_CERT_NAME$/ca.crt"
@@ -127,7 +156,7 @@ mqtt: {
 resolver: {
   type: full
   dir: "$NATS_JWT_DIR$"
-  allow_delete: false
+  allow_delete: $NATS_RESOLVER_ALLOW_DELETE
   interval: "2m"
 }
 `
@@ -194,14 +223,27 @@ func BuildServerConf(p ServerConfParams) string {
 	return strings.NewReplacer(repl...).Replace(s)
 }
 
+// podRouteHosts returns the host suffixes of hub pod routes: the full name the operator writes,
+// then the short name that earlier versions wrote.
+func podRouteHosts(headlessName, namespace string) []string {
+	return []string{fmt.Sprintf("%s.%s.svc.cluster.local", headlessName, namespace), headlessName}
+}
+
+// podRoutes returns the quoted route URLs of the hub pods. They use the full pod name because
+// nats-server checks the route host against the peer's certificate, whose wildcard SAN only
+// matches full names.
+func podRoutes(headlessName, namespace string, replicas, clusterPort int) []string {
+	routes := make([]string, replicas)
+	for i := range routes {
+		routes[i] = fmt.Sprintf(`"nats://nats-%d.%s:%d"`, i, podRouteHosts(headlessName, namespace)[0], clusterPort)
+	}
+	return routes
+}
+
 // ClusterRoutesFormat returns the NATS cluster routes as a YAML array string for server.conf.
 // NATS expects routes to be an array, not a comma-separated string (avoids "interface {} is string, not []interface {}").
-func ClusterRoutesFormat(headlessName string, replicas int) string {
-	parts := make([]string, replicas)
-	for i := 0; i < replicas; i++ {
-		parts[i] = fmt.Sprintf(`"nats://nats-%d.%s:%d"`, i, headlessName, DefaultClusterPort)
-	}
-	return "[" + strings.Join(parts, ", ") + "]"
+func ClusterRoutesFormat(headlessName, namespace string, replicas int) string {
+	return "[" + strings.Join(podRoutes(headlessName, namespace, replicas, DefaultClusterPort), ", ") + "]"
 }
 
 // parseRoutesFromServerConf extracts the cluster.routes array from existing server.conf content.
@@ -239,61 +281,44 @@ func parseRoutesFromServerConf(serverConf string) []string {
 	return raw
 }
 
-// isK8sOrdinalRoute returns true if the route URL is a K8s StatefulSet ordinal route we generate.
-func isK8sOrdinalRoute(route, headlessName string, clusterPort int) bool {
-	prefix := "nats://nats-"
-	suffix := fmt.Sprintf(".%s:%d", headlessName, clusterPort)
-	if !strings.HasPrefix(route, prefix) || !strings.HasSuffix(route, suffix) {
+// isK8sOrdinalRoute returns true if the route URL is a hub pod route written by this or an
+// earlier version of the operator.
+func isK8sOrdinalRoute(route, headlessName, namespace string, clusterPort int) bool {
+	rest, ok := strings.CutPrefix(route, "nats://nats-")
+	if !ok {
 		return false
 	}
-	mid := strings.TrimPrefix(strings.TrimSuffix(route, suffix), prefix)
-	_, err := strconv.Atoi(mid)
-	return err == nil
+	for _, host := range podRouteHosts(headlessName, namespace) {
+		if ordinal, ok := strings.CutSuffix(rest, fmt.Sprintf(".%s:%d", host, clusterPort)); ok {
+			_, err := strconv.Atoi(ordinal)
+			return err == nil
+		}
+	}
+	return false
 }
 
-// ClusterRoutesMerge returns cluster routes for server.conf: K8s ordinal routes for 0..replicas-1
-// plus any existing non-K8s routes (e.g. controller-added agent nodes). If existingServerConf is
-// empty or parsing fails, returns ClusterRoutesFormat(headlessName, replicas).
+// ClusterRoutesMerge returns cluster routes for server.conf: hub pod routes for 0..replicas-1
+// plus any existing other routes (e.g. controller-added agent nodes). If existingServerConf is
+// empty or parsing fails, returns ClusterRoutesFormat(headlessName, namespace, replicas).
 // Operator-managed routes are replaced (not appended); other routes are deduplicated.
-func ClusterRoutesMerge(headlessName string, replicas int, clusterPort int, existingServerConf string) string {
-	if existingServerConf == "" {
-		return ClusterRoutesFormat(headlessName, replicas)
-	}
+func ClusterRoutesMerge(headlessName, namespace string, replicas int, clusterPort int, existingServerConf string) string {
 	existing := parseRoutesFromServerConf(existingServerConf)
 	if existing == nil {
-		return ClusterRoutesFormat(headlessName, replicas)
+		return ClusterRoutesFormat(headlessName, namespace, replicas)
 	}
-	// Build desired K8s routes (replaces any existing K8s ordinal routes)
-	k8sRoutes := make([]string, 0, replicas)
-	for i := 0; i < replicas; i++ {
-		k8sRoutes = append(k8sRoutes, fmt.Sprintf(`"nats://nats-%d.%s:%d"`, i, headlessName, clusterPort))
-	}
-	k8sSet := make(map[string]struct{}, len(k8sRoutes))
-	for _, q := range k8sRoutes {
-		k8sSet[strings.Trim(q, `"`)] = struct{}{}
-	}
-	// Collect non-K8s routes, normalizing so misparsed K8s routes are still classified correctly
-	var otherRoutes []string
-	seenOther := make(map[string]struct{})
+	routes := podRoutes(headlessName, namespace, replicas, clusterPort)
+	seen := make(map[string]struct{})
 	for _, r := range existing {
+		// Normalize so misparsed pod routes are still classified correctly.
 		norm := strings.TrimSpace(strings.TrimRight(strings.Trim(r, `"`), ","))
-		if norm == "" {
+		if norm == "" || isK8sOrdinalRoute(norm, headlessName, namespace, clusterPort) {
 			continue
 		}
-		if isK8sOrdinalRoute(norm, headlessName, clusterPort) {
+		if _, ok := seen[norm]; ok {
 			continue
 		}
-		if _, ok := k8sSet[norm]; ok {
-			continue
-		}
-		if _, ok := seenOther[norm]; ok {
-			continue
-		}
-		seenOther[norm] = struct{}{}
-		otherRoutes = append(otherRoutes, norm)
+		seen[norm] = struct{}{}
+		routes = append(routes, `"`+norm+`"`)
 	}
-	for _, r := range otherRoutes {
-		k8sRoutes = append(k8sRoutes, `"`+r+`"`)
-	}
-	return "[" + strings.Join(k8sRoutes, ", ") + "]"
+	return "[" + strings.Join(routes, ", ") + "]"
 }

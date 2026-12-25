@@ -58,7 +58,7 @@ spec:
     pullSecret:
     controller:
     router:
-    nats: ghcr.io/datasance/nats:2.15.4  # NATS server image (optional)
+    nats: ghcr.io/datasance/nats:2.15.4-1-rc.1  # NATS server image (optional)
   services:
     controller:
       type:  # LoadBalancer / ClusterIP / NodePort; use Ingress when ClusterIP
@@ -70,9 +70,6 @@ spec:
         #service.beta.kubernetes.io/azure-load-balancer-internal: "true"
     nats:
       type: ClusterIP  # or LoadBalancer when using external NATS clients
-      annotations: {}
-    natsServer:  # nats-server service (client + monitor ports, non-TLS)
-      type: ClusterIP
       annotations: {}
   nats:  # optional; when omitted NATS is enabled with defaults
     enabled: true  # set to false to disable NATS and not register a hub

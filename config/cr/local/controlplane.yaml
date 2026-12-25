@@ -49,9 +49,9 @@ spec:
     #   id: controller
     #   secret: ""
   images:
-    controller: ghcr.io/datasance/controller:3.9.6
-    router: ghcr.io/datasance/router:3.9.6
-    nats: ghcr.io/datasance/nats:2.15.4
+    controller: ghcr.io/datasance/controller:3.9.7-rc.1
+    router: ghcr.io/datasance/router:3.9.7-rc.1
+    nats: ghcr.io/datasance/nats:2.15.4-1-rc.1
   nats:
     enabled: true
     jetStream:
@@ -67,8 +67,6 @@ spec:
     nats:
       type: LoadBalancer
       externalTrafficPolicy: Cluster  # required on OrbStack/k3s; Local keeps LB pending
-    natsServer:
-      type: ClusterIP
   # ingresses:
   #   controller:
   #     host: iofog.local

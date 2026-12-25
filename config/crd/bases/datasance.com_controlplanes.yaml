@@ -366,6 +366,9 @@ spec:
                         type: string
                     type: object
                   natsServer:
+                    description: NatsServer is deprecated and ignored. The operator
+                      no longer creates the nats-server Service; the NATS client port
+                      is on the nats Service, configured by services.nats.
                     properties:
                       address:
                         type: string

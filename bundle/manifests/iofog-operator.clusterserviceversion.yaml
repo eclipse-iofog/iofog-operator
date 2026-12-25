@@ -48,7 +48,7 @@ metadata:
             },
             "images": {
               "controller": null,
-              "nats": "ghcr.io/datasance/nats:2.15.4",
+              "nats": "ghcr.io/datasance/nats:2.15.4-1-rc.1",
               "pullSecret": null,
               "router": null
             },
@@ -95,10 +95,6 @@ metadata:
                 "annotations": {},
                 "type": "ClusterIP"
               },
-              "natsServer": {
-                "annotations": {},
-                "type": "ClusterIP"
-              },
               "router": {
                 "annotations": null,
                 "type": null
@@ -119,10 +115,10 @@ metadata:
         }
       ]
     capabilities: Basic Install
-    createdAt: "2026-12-16T22:11:28Z"
+    createdAt: "2026-12-25T09:27:22Z"
     operators.operatorframework.io/builder: operator-sdk-v1.37.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
-  name: iofog-operator.v3.9.6
+  name: iofog-operator.v3.9.7-rc.1
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -170,12 +166,76 @@ spec:
                       fieldPath: metadata.name
                 - name: OPERATOR_NAME
                   value: iofog-operator
-                image: ghcr.io/eclipse-iofog/operator:3.9.6
+                image: ghcr.io/eclipse-iofog/operator:3.9.7-rc.1
                 imagePullPolicy: Always
                 name: iofog-operator
                 resources: {}
               serviceAccountName: iofog-operator
               terminationGracePeriodSeconds: 10
+      permissions:
+      - rules:
+        - apiGroups:
+          - coordination.k8s.io
+          resources:
+          - leases
+          verbs:
+          - '*'
+        - apiGroups:
+          - rbac.authorization.k8s.io
+          resources:
+          - roles
+          - rolebindings
+          verbs:
+          - '*'
+        - apiGroups:
+          - networking.k8s.io
+          resources:
+          - ingresses
+          - ingresses/status
+          verbs:
+          - '*'
+        - apiGroups:
+          - iofog.org
+          resources:
+          - controlplanes
+          verbs:
+          - create
+          - delete
+          - get
+          - list
+          - patch
+          - update
+          - watch
+        - apiGroups:
+          - iofog.org
+          resources:
+          - controlplanes/status
+          - controlplanes/finalizers
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - apps
+          resources:
+          - deployments
+          - statefulsets
+          verbs:
+          - '*'
+        - apiGroups:
+          - ""
+          resources:
+          - pods
+          - configmaps
+          - configmaps/status
+          - events
+          - serviceaccounts
+          - services
+          - persistentvolumeclaims
+          - secrets
+          verbs:
+          - '*'
+        serviceAccountName: iofog-operator
     strategy: deployment
   installModes:
   - supported: false
@@ -196,4 +256,4 @@ spec:
   minKubeVersion: 1.18.0
   provider:
     name: Datasance
-  version: 3.9.6
+  version: 3.9.7-rc.1

@@ -1216,7 +1216,7 @@ SOFTWARE.
 
 Components:
 
-- github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.6 (EPL-2.0)
+- github.com/eclipse-iofog/iofog-go-sdk/v3@v3.9.7-rc.1 (EPL-2.0)
 
 ```
 --- LICENSE ---

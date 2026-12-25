@@ -31,13 +31,14 @@ Each ControlPlane instance is identified by `metadata.name` (referred to as the 
 | Type | Meaning |
 |------|---------|
 | `deploying` | Initial rollout or recovery from an invalid state |
-| `updating` | `spec` changed (`ObservedGeneration` on the previous condition does not match current generation) |
+| `updating` | `spec` changed (`ObservedGeneration` on the previous condition does not match current generation), a new operator build runs, or the NATS LoadBalancer address changed |
 | `ready` | Control plane components reconciled successfully |
+| `conflict` | An older ControlPlane exists in the namespace, so the operator does nothing for this one. The message names the older one. See [One ControlPlane per namespace](./how-it-works.md#one-controlplane-per-namespace) |
 
 The narrative of the process, watches, and Controller reconcile steps is in [How the operator works](./how-it-works.md). The operator reads the active condition to choose a reconcile path:
 
 - **`deploying` / `updating`**: Run Router, NATS (if enabled), and Controller reconcilers **in parallel**. When all complete without blocking errors, transition to **`ready`**.
-- **`ready`**: No further work (until the next spec change moves the CR back to `updating`).
+- **`ready`**: No further work until a spec change, a new operator build or a new NATS LoadBalancer address moves the CR back to `updating`.
 
 New ControlPlane objects typically start with `status.conditions[0].type: deploying` and `status: "True"` (see sample CRs).
 
@@ -236,8 +237,8 @@ Each entry is a `Service` block: `type`, `address`, `annotations`, `externalTraf
 |-----------|-------|--------------|-------|
 | `controller` | `services.controller` | **LoadBalancer** | `address` → `loadBalancerIP` when set |
 | `router` | `services.router` | **LoadBalancer** | Must have LB or `ingresses.router.address` |
-| `nats` | `services.nats` | **LoadBalancer** if omitted in reconcile | Client-facing ports (cluster, leaf, mqtt) |
-| `natsServer` | `services.natsServer` | **ClusterIP** if omitted | Service `nats-server` (client + monitor only, no TLS on 4222) |
+| `nats` | `services.nats` | **LoadBalancer** if omitted in reconcile | Client, cluster, leaf and mqtt ports, all with TLS |
+| `natsServer` | `services.natsServer` | none | **Deprecated and ignored.** Accepted so that existing manifests still apply. The client port is on `services.nats` |
 
 **External traffic policy** (`externalTrafficPolicy`):
 
@@ -334,7 +335,7 @@ If any of `auditEnabled`, `captureIpAddress`, `retentionDays`, or `cleanupInterv
 | `jetStream.memoryStoreSize` | **1G** in `server.conf` | |
 | `jetStream.storageClassName` | cluster default | Optional PVC `storageClassName` |
 
-**NATS Kubernetes names:** StatefulSet `nats`, headless Service `nats-headless`, Services `nats` and `nats-server`, ConfigMaps `iofog-nats-config`, `iofog-nats-jwt-bundle`.
+**NATS Kubernetes names:** StatefulSet `nats`, headless Service `nats-headless`, Service `nats`, ConfigMaps `iofog-nats-config`, `iofog-nats-jwt-bundle`.
 
 ---
 
@@ -399,11 +400,11 @@ All namespaced objects use standard labels:
 | Router | Service | `router` |
 | Router | ConfigMap | `iofog-router` (key `skrouterd.json`) |
 | NATS | StatefulSet | `nats` |
-| NATS | Service | `nats-headless`, `nats`, `nats-server` |
+| NATS | Service | `nats-headless`, `nats` |
 | NATS | ConfigMap | `iofog-nats-config`, `iofog-nats-jwt-bundle` |
 | Each | ServiceAccount, Role, RoleBinding | per microservice |
 
-The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress and ConfigMaps it creates, so deleting it removes them.
+The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress and ConfigMaps it creates, so deleting it removes them. The NATS PVCs and the Secret `nats-jetstream-key-<instance>` stay. See [Messages after a ControlPlane is deleted](./router-and-nats.md#messages-after-a-controlplane-is-deleted).
 
 ---
 
@@ -415,7 +416,7 @@ The ControlPlane owns the Secrets, Deployments, StatefulSet, Services, Ingress a
 | `controller-auth-credentials` | Controller reconcile | Updated from the spec on every pass; sets the restart flag |
 | `controller-vault-credentials` | Controller reconcile, when `spec.vault` is set | Updated from the spec on every pass; sets the restart flag |
 | `nats-operator-seed`, `nats-system-account-seed`, `nats-creds-sys-admin-hub` | NATS bootstrap from Controller API | Create/update on NATS reconcile |
-| `nats-jetstream-key-<instance>` | NATS JetStream encryption | Ensured at NATS reconcile |
+| `nats-jetstream-key-<instance>` | NATS JetStream encryption | Created once. Stays when the ControlPlane is deleted |
 
 TLS Secrets for Router/NATS/Controller are described in [Securing the cluster](./securing-cluster.md). Workload layout, config files, and Controller registration are in [Router and NATS](./router-and-nats.md).
 
@@ -467,7 +468,7 @@ The operator maps the CR into the Controller container environment (see `newCont
 | `nats.jetStream.storageSize` | PVC size + `max_file_store` in `server.conf` |
 | `nats.jetStream.memoryStoreSize` | `max_memory_store` |
 | `nats.jetStream.storageClassName` | PVC `storageClassName` |
-| `services.nats` / `services.natsServer` | Service types and annotations |
+| `services.nats` | Service type and annotations |
 | `ingresses.nats` / NATS LB address | Hub registration + TLS certificate SANs |
 
 NATS container env (excerpt): `NATS_TLS_DIR=/etc/nats/certs`, certs from Secrets `nats-site-server`, `nats-mqtt-server`.
@@ -481,7 +482,7 @@ NATS container env (excerpt): `NATS_TLS_DIR=/etc/nats/certs`, certs from Secrets
 3. **NATS hub address:** For non-LoadBalancer NATS client Service, set `ingresses.nats.address` (or use LB and let operator fill address).
 4. **SQLite:** Single controller replica; PVC recreate on rollout.
 5. **Generation changes:** Spec change while `ready` → condition `updating` until parallel reconcile completes.
-6. **Secret immutability:** the operator **does not** replace existing Router or NATS TLS Secrets, or a bootstrap password Secret you created, on an ordinary reconcile. See [Securing the cluster](securing-cluster.md).
+6. **Secret immutability:** the operator **does not** replace existing Router TLS Secrets, CA Secrets, NATS server certificates you created, or a bootstrap password Secret you created. It reissues the NATS server certificates it created itself when their names change, for example after an address change. See [Securing the cluster](securing-cluster.md).
 
 ---
 
