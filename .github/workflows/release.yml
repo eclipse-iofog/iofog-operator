@@ -90,10 +90,11 @@ jobs:
           push: true
           provenance: true
           sbom: true
+          # A pre-release such as v3.9.5-rc.1 does not become latest.
           tags: |
             ${{ env.IMAGE_REGISTRY }}/operator:${{ needs.preflight.outputs.version }}
             ${{ env.IMAGE_REGISTRY }}/operator:${{ needs.preflight.outputs.tag }}
-            ${{ env.IMAGE_REGISTRY }}/operator:latest
+            ${{ !contains(github.ref_name, '-') && format('{0}/operator:latest', env.IMAGE_REGISTRY) || '' }}
           build-args: |
             IMAGE_REGISTRY=${{ env.IMAGE_REGISTRY }}
             OPERATOR_CRD_GROUP=${{ env.OPERATOR_CRD_GROUP }}
@@ -284,14 +285,17 @@ jobs:
           fi
 
           cp "${CHART}" "${PAGES_DIR}/"
-          tar -xzf "${CHART}" -O iofog-operator/values.yaml > "${PAGES_DIR}/values.yaml"
-          cp "${PAGES_DIR}/values.yaml" "${PAGES_DIR}/values-${VERSION}.yaml"
-          tar -xzf "${CHART}" -O iofog-operator/marketplace-values.yaml > "${PAGES_DIR}/marketplace-values.yaml"
-          cp "${PAGES_DIR}/marketplace-values.yaml" "${PAGES_DIR}/marketplace-values-${VERSION}.yaml"
-          chmod +x "${WORKSPACE}/hack/render-helm-docs.sh"
-          HELM_REPO_BASE_URL="${HELM_REPO_BASE_URL}" OCI_SOURCE_REPO="${OCI_SOURCE_REPO}" \
-            IMAGE_REGISTRY="${IMAGE_REGISTRY}" OPERATOR_CRD_GROUP="${OPERATOR_CRD_GROUP}" \
-            "${WORKSPACE}/hack/render-helm-docs.sh" "${FLAVOR}" "${VERSION}" "${PAGES_DIR}"
+          tar -xzf "${CHART}" -O iofog-operator/values.yaml > "${PAGES_DIR}/values-${VERSION}.yaml"
+          tar -xzf "${CHART}" -O iofog-operator/marketplace-values.yaml > "${PAGES_DIR}/marketplace-values-${VERSION}.yaml"
+          # The unversioned values files and the landing page stay on the last final release.
+          if [[ "${VERSION}" != *-* ]]; then
+            cp "${PAGES_DIR}/values-${VERSION}.yaml" "${PAGES_DIR}/values.yaml"
+            cp "${PAGES_DIR}/marketplace-values-${VERSION}.yaml" "${PAGES_DIR}/marketplace-values.yaml"
+            chmod +x "${WORKSPACE}/hack/render-helm-docs.sh"
+            HELM_REPO_BASE_URL="${HELM_REPO_BASE_URL}" OCI_SOURCE_REPO="${OCI_SOURCE_REPO}" \
+              IMAGE_REGISTRY="${IMAGE_REGISTRY}" OPERATOR_CRD_GROUP="${OPERATOR_CRD_GROUP}" \
+              "${WORKSPACE}/hack/render-helm-docs.sh" "${FLAVOR}" "${VERSION}" "${PAGES_DIR}"
+          fi
 
           if [ -f "${PAGES_DIR}/index.yaml" ]; then
             helm repo index "${PAGES_DIR}" --url "${HELM_REPO_BASE_URL}" --merge "${PAGES_DIR}/index.yaml"
