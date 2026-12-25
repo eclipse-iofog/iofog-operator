@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NATS scale-down removes data (action needed)** - when `spec.replicas.nats` goes down, the operator now stops one pod at a time, removes the server from the JetStream cluster and deletes its PVC. JetStream then counts its majority from the servers that still exist. Streams with 1 replica on a removed pod are lost, so move them or raise their replica count first. PVCs left behind by an earlier scale-down are deleted too, right after the operator upgrade. This needs a Controller with `POST /api/v3/nats/hub/peers/remove`.
 - **Controller Role** - a new Role no longer has `update` and `patch` on the `nats` StatefulSet. The operator does not change a Role that exists.
 - **NATS account deletion** - the hub resolver now has `allow_delete: true` (no `hard_delete`), so the hub accepts operator-signed account delete requests and keeps a tombstone that stops a deleted account from coming back. The value comes from the new container env `NATS_RESOLVER_ALLOW_DELETE`, because nats-server can't reload this setting and all hub pods share one ConfigMap. Upgrading the operator rolls the NATS StatefulSet once, one pod at a time. During the rollout, hub pods not yet replaced log that `server.conf` is invalid and keep running with their loaded config.
+- **Base images** - the runtime image moves from UBI 9 minimal **9.8**, which gets no more updates, to the current **9.9**. The digest pin of the builder `golang:1.27.5-alpine3.25` is refreshed.
 
 ### Deprecated
 
