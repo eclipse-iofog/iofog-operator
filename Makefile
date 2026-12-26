@@ -229,7 +229,7 @@ vulncheck: ## Dependency vulnerability scan (govulncheck + go mod verify)
 quality: lint security-code vulncheck sbom-check ## Full quality gate (lint + gosec + govulncheck + SBOM drift)
 
 # license-gen writes the SBOM files from sbom.json
-LICENSEGEN_VERSION ?= v1.0.0
+LICENSEGEN_VERSION ?= v1.0.2
 LICENSEGEN         := go run github.com/Datasance/license-gen/cmd/license-gen@$(LICENSEGEN_VERSION)
 
 .PHONY: sbom sbom-check
