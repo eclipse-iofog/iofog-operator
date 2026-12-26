@@ -3,8 +3,8 @@
 name: ""
 
 images:
-  operator: "ghcr.io/datasance/operator:3.9.7-rc.1"
-  controller: "ghcr.io/datasance/controller:3.9.7-rc.1"
+  operator: "ghcr.io/datasance/operator:3.9.7-rc.2"
+  controller: "ghcr.io/datasance/controller:3.9.7-rc.2"
   router: "ghcr.io/datasance/router:3.9.7-rc.1"
   nats: "ghcr.io/datasance/nats:2.15.4-1-rc.1"
   # pullSecret is applied to the operator pod and to Controller, Router, and NATS.
