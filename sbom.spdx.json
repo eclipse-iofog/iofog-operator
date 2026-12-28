@@ -3,12 +3,12 @@
   "creationInfo": {
     "created": "1970-01-01T00:00:00Z",
     "creators": [
-      "Tool: license-gen-1.0.0"
+      "Tool: license-gen-1.0.2"
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://github.com/eclipse-iofog/iofog-operator/sbom/c2ea33cdd4c996cebe4bb16a65d31f75543295476f64f7c6cb5fd38ce70c7452",
-  "extractedLicensingInfos": [],
+  "documentNamespace": "https://github.com/eclipse-iofog/iofog-operator/sbom/761ce05982d26674d438aa12444d25063acefd67ecfcfe1ce870ed0429300e9b",
+  "hasExtractedLicensingInfos": [],
   "name": "iofog-operator",
   "packages": [
     {
