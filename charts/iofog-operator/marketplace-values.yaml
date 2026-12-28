@@ -12,9 +12,9 @@
 name: ""
 
 images:
-  operator: "ghcr.io/datasance/operator:3.9.7-rc.3"
-  controller: "ghcr.io/datasance/controller:3.9.7-rc.3"
-  router: "ghcr.io/datasance/router:3.9.7-rc.1"
+  operator: "ghcr.io/datasance/operator:3.9.7-rc.4"
+  controller: "ghcr.io/datasance/controller:3.9.7-rc.4"
+  router: "ghcr.io/datasance/router:3.9.7-rc.2"
   nats: "ghcr.io/datasance/nats:2.15.4-1-rc.1"
   # pullSecret is applied to the operator pod and to Controller, Router, and NATS.
   pullSecret: ""
@@ -157,15 +157,15 @@ x-form-schemas:
           operator:
             type: string
             title: Operator
-            default: "ghcr.io/datasance/operator:3.9.7-rc.3"
+            default: "ghcr.io/datasance/operator:3.9.7-rc.4"
           controller:
             type: string
             title: Controller
-            default: "ghcr.io/datasance/controller:3.9.7-rc.3"
+            default: "ghcr.io/datasance/controller:3.9.7-rc.4"
           router:
             type: string
             title: Router
-            default: "ghcr.io/datasance/router:3.9.7-rc.1"
+            default: "ghcr.io/datasance/router:3.9.7-rc.2"
           nats:
             type: string
             title: NATS
