@@ -115,10 +115,10 @@ metadata:
         }
       ]
     capabilities: Basic Install
-    createdAt: "2026-12-28T18:40:00Z"
+    createdAt: "2026-12-29T13:38:02Z"
     operators.operatorframework.io/builder: operator-sdk-v1.37.0
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
-  name: iofog-operator.v3.9.7-rc.4
+  name: iofog-operator.v3.9.7-rc.5
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -166,7 +166,7 @@ spec:
                       fieldPath: metadata.name
                 - name: OPERATOR_NAME
                   value: iofog-operator
-                image: ghcr.io/eclipse-iofog/operator:3.9.7-rc.4
+                image: ghcr.io/eclipse-iofog/operator:3.9.7-rc.5
                 imagePullPolicy: Always
                 name: iofog-operator
                 resources: {}
@@ -256,4 +256,4 @@ spec:
   minKubeVersion: 1.18.0
   provider:
     name: Datasance
-  version: 3.9.7-rc.4
+  version: 3.9.7-rc.5
