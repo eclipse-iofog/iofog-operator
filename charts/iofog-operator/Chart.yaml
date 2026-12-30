@@ -2,8 +2,8 @@ apiVersion: v2
 name: iofog-operator
 description: Helm chart for the ioFog operator and ControlPlane
 type: application
-version: 3.9.7-rc.7
-appVersion: "3.9.7-rc.7"
+version: 3.9.7-rc.8
+appVersion: "3.9.7-rc.8"
 home: https://github.com/eclipse-iofog/iofog-operator
 sources:
   - https://github.com/eclipse-iofog/iofog-operator
