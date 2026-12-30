@@ -50,7 +50,7 @@ spec:
     #   secret: ""
   images:
     controller: ghcr.io/datasance/controller:3.9.7-rc.6
-    router: ghcr.io/datasance/router:3.9.7-rc.3
+    router: ghcr.io/datasance/router:3.9.7-rc.4
     nats: ghcr.io/datasance/nats:2.15.4-1-rc.1
   nats:
     enabled: true
