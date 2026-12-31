@@ -93,7 +93,7 @@ External requires `issuerUrl`, `client.id`, and `client.secret`. `issuerCa` is a
 
 `sqlite` needs no connection fields. The chart still writes the empty host, user, password, database name, and port `0` the CRD carries, and controller replicas must stay **1**.
 
-`postgres` and `mysql` require host, database name, user, and password. Port `0` becomes **5432** or **3306**. `ca` is a base64-encoded PEM and is written only when `ssl` is true.
+`postgres` and `mysql` require host, database name, user, and password. Port `0` becomes **5432** or **3306**. `ca` is a base64-encoded PEM and is written only when `ssl` is true. For `postgres` with `ca`, the server certificate must contain the DNS name or IP address in `host`. Otherwise the Controller does not start.
 
 ### `replicas`
 
