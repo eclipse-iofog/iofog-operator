@@ -132,7 +132,7 @@ jobs:
       - name: Install Helm
         uses: azure/setup-helm@dda3372f752e03dde6b3237bc9431cdc2f7a02a2 # v5.0.0
 
-      - name: Lint chart (${{ matrix.flavor }})
+      - name: Lint chart and check its images (${{ matrix.flavor }})
         env:
           VERSION_TAG: ${{ env.VERSION_TAG }}
         run: |
@@ -148,6 +148,7 @@ jobs:
           esac
           chmod +x hack/package-helm.sh
           LINT_ONLY=1 hack/package-helm.sh "${{ matrix.flavor }}" "${VERSION_TAG}"
+          hack/check-helm-images.sh "${{ matrix.flavor }}"
 
       - name: Render gh-pages docs (${{ matrix.flavor }})
         env:

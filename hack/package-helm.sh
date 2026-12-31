@@ -12,7 +12,20 @@ VERSION="${2:-}"
 IMAGE_REGISTRY="${IMAGE_REGISTRY:-}"
 OPERATOR_CRD_GROUP="${OPERATOR_CRD_GROUP:-}"
 LINT_ONLY="${LINT_ONLY:-}"
-NATS_IMAGE_TAG="${NATS_IMAGE_TAG:-2.15.4-1-rc.1}"
+
+# Component versions differ from the operator version. The Makefile holds the tags the operator is built with.
+makefile_tag() {
+	local tag
+	tag="$(sed -nE "s/^$1 \\?= *([^ ]+) *$/\\1/p" Makefile)"
+	if [[ -z "$tag" ]]; then
+		echo "$1 not found in the Makefile" >&2
+		return 1
+	fi
+	echo "$tag"
+}
+CONTROLLER_IMAGE_TAG="${CONTROLLER_IMAGE_TAG:-$(makefile_tag CONTROLLER_IMAGE_TAG)}"
+ROUTER_IMAGE_TAG="${ROUTER_IMAGE_TAG:-$(makefile_tag ROUTER_IMAGE_TAG)}"
+NATS_IMAGE_TAG="${NATS_IMAGE_TAG:-$(makefile_tag NATS_IMAGE_TAG)}"
 
 if [[ -z "$FLAVOR" || -z "$VERSION" ]]; then
 	echo "usage: IMAGE_REGISTRY=... OPERATOR_CRD_GROUP=... $0 <datasance|iofog> <version>" >&2
@@ -60,8 +73,8 @@ cleanup() {
 trap cleanup EXIT
 
 OPERATOR_IMG="${IMAGE_REGISTRY}/operator:${VERSION}"
-CONTROLLER_IMG="${IMAGE_REGISTRY}/controller:${VERSION}"
-ROUTER_IMG="${IMAGE_REGISTRY}/router:${VERSION}"
+CONTROLLER_IMG="${IMAGE_REGISTRY}/controller:${CONTROLLER_IMAGE_TAG}"
+ROUTER_IMG="${IMAGE_REGISTRY}/router:${ROUTER_IMAGE_TAG}"
 NATS_IMG="${IMAGE_REGISTRY}/nats:${NATS_IMAGE_TAG}"
 
 cp -a "$CHART_DIR" "${STAGE}/iofog-operator"
