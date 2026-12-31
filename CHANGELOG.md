@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Component images** - the default images are controller **3.9.7-rc.7**, router **3.9.7-rc.4** and NATS **2.15.4-1-rc.1**. The Go SDK is **v3.9.7-rc.2**.
 - **Base images** - the runtime image moves from UBI 9 minimal **9.8**, which gets no more updates, to the current **9.9**. The digest pin of the builder `golang:1.27.5-alpine3.25` is refreshed.
 - **Pre-releases** - a pre-release, such as `v3.9.5-rc.1`, no longer moves the `latest` image tag, and no longer replaces `values.yaml`, `marketplace-values.yaml` and the landing page of the Helm repository. Its chart is still in the Helm repository; install it with `--version`.
-- **Database TLS (action needed)** - the Controller of this release applies `spec.database.ssl` and `spec.database.ca`, which the Controller 3.9.6 ignored. Before you upgrade with `ssl: true`, check that the database server offers TLS and that its certificate is from the CA in `ca`, if you set one. For PostgreSQL with a CA, `spec.database.host` must also be a DNS name from the certificate, not an IP address. Otherwise the Controller does not start.
+- **Database TLS (action needed)** - the Controller of this release applies `spec.database.ssl` and `spec.database.ca`, which the Controller 3.9.6 ignored. Before you upgrade with `ssl: true`, check that the database server offers TLS and that its certificate is from the CA in `ca`, if you set one. For PostgreSQL with a CA, the certificate must also contain the DNS name or IP address in `spec.database.host`. Otherwise the Controller does not start.
 
 ### Deprecated
 
