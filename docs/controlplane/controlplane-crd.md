@@ -189,6 +189,8 @@ Paste the output into `spec.database.ca` in the ControlPlane manifest.
 - You may use **`ssl: true`** without **`ca`** only if your Controller and DB driver can validate the server cert using built-in public CAs (depends on your DB endpoint and Controller version).
 - Omit both (or leave `ssl` false) for non-TLS DB connections.
 
+**Use a host name with `ca`:** when `provider` is `postgres` and `ca` is set, `host` must be a DNS name that the server certificate contains. With an IP address the Controller does not start, even when the certificate contains that address. Its log shows `ERR_TLS_CERT_ALTNAME_INVALID`.
+
 Example:
 
 ```yaml

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Component images** - the default images are controller **3.9.7-rc.6**, router **3.9.7-rc.4** and NATS **2.15.4-1-rc.1**. The Go SDK is **v3.9.7-rc.2**.
 - **Base images** - the runtime image moves from UBI 9 minimal **9.8**, which gets no more updates, to the current **9.9**. The digest pin of the builder `golang:1.27.5-alpine3.25` is refreshed.
 - **Pre-releases** - a pre-release, such as `v3.9.5-rc.1`, no longer moves the `latest` image tag, and no longer replaces `values.yaml`, `marketplace-values.yaml` and the landing page of the Helm repository. Its chart is still in the Helm repository; install it with `--version`.
+- **Database TLS (action needed)** - the Controller of this release applies `spec.database.ssl` and `spec.database.ca`, which the Controller 3.9.6 ignored. Before you upgrade with `ssl: true`, check that the database server offers TLS and that its certificate is from the CA in `ca`, if you set one. For PostgreSQL with a CA, `spec.database.host` must also be a DNS name from the certificate, not an IP address. Otherwise the Controller does not start.
 
 ### Deprecated
 
@@ -42,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Manifest tarball and OLM installs** - `install.yaml` now contains the ServiceAccount, Role and RoleBinding of the operator, and the OLM bundle declares its permissions. Before, they were missing, so the operator pod could not start. Helm installs were not affected.
 - **CA Secrets** - a Router or NATS CA Secret with a PKCS #8 or EC key works. A CA Secret without a usable key now gives a reconcile error. Before, it ended the operator process.
 - `make vulncheck` and `make security-code` now install the pinned govulncheck (v1.11.0) and gosec (v2.30.0) on every run, so both are always built with the Go in use. A copy left over from an older Go could not load Go 1.27 packages. `make lint` reinstalls golangci-lint when the binary is not v2.16.0. `controller-gen` v0.17.3 is installed with the current Go on every run instead of reusing any copy on PATH.
+- **Helm chart images** - the packaged chart now uses the Controller and Router versions that the operator is built with. Before, it gave both images the version of the operator. When the versions differed, as in the chart of `v3.9.7-rc.8`, the pods could not start because the images did not exist.
 
 ## [3.9.6] - 2026-12-17
 

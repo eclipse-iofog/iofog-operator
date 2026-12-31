@@ -29,6 +29,8 @@ External database TLS is configured on the ControlPlane CR, not via Kubernetes T
 
 The operator **passes `ca` through unchanged** (Secret `controller-db-credentials`, key `ca`). It does not base64-decode at reconcile time; the **Controller** decodes `DB_SSL_CA` when connecting.
 
+For PostgreSQL with `database.ca`, set `database.host` to a DNS name from the server certificate, not to an IP address. Otherwise the Controller does not start.
+
 This is separate from:
 
 - Controller HTTPS (`controller.https` / Ingress TLS)
