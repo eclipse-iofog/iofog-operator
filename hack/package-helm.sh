@@ -95,6 +95,7 @@ STAGE="${STAGE}/iofog-operator" \
 	CONTROLLER_IMG="$CONTROLLER_IMG" \
 	ROUTER_IMG="$ROUTER_IMG" \
 	NATS_IMG="$NATS_IMG" \
+	VERSION="$VERSION" \
 	python3 - <<'PY'
 import os
 import pathlib
@@ -117,6 +118,9 @@ for name in ("values.yaml", "marketplace-values.yaml"):
             text,
         )
     path.write_text(text)
+
+readme = root / "README.md"
+readme.write_text(readme.read_text().replace("{{OPERATOR_CHART_VERSION}}", os.environ["VERSION"]))
 PY
 
 # Lint-only password. It is not merged into the packaged values.
