@@ -9,8 +9,28 @@ entries:
         - name: Eclipse ioFog
           email: iofog-dev@eclipse.org
     apiVersion: v2
+    appVersion: 3.9.7-rc.10
+    created: "2027-01-02T12:01:06.521287516Z"
+    description: Helm chart for the ioFog operator and ControlPlane
+    digest: af80b2dee3617026aac526bf8c4b8a5d538da2799f1283e94450eb0d1d972d09
+    home: https://github.com/eclipse-iofog/iofog-operator
+    name: iofog-operator
+    sources:
+    - https://github.com/eclipse-iofog/iofog-operator
+    type: application
+    urls:
+    - https://eclipse-iofog.github.io/iofog-operator/iofog-operator-3.9.7-rc.10.tgz
+    version: 3.9.7-rc.10
+  - annotations:
+      artifacthub.io/links: |
+        - name: source
+          url: https://github.com/eclipse-iofog/iofog-operator
+      artifacthub.io/maintainers: |
+        - name: Eclipse ioFog
+          email: iofog-dev@eclipse.org
+    apiVersion: v2
     appVersion: 3.9.7-rc.9
-    created: "2027-01-01T00:10:21.723901043Z"
+    created: "2027-01-02T12:01:06.530223775Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 447b326c70474528af50209db5cf711ef5323dfd51de9d75e03d1d27c6609e34
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -30,7 +50,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.8
-    created: "2027-01-01T00:10:21.723302572Z"
+    created: "2027-01-02T12:01:06.529361094Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 60c13c0ba36972a72bef10490dc90f17d37fc6d5ebda128aa47b146af063b497
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -50,7 +70,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.7
-    created: "2027-01-01T00:10:21.722709715Z"
+    created: "2027-01-02T12:01:06.528472845Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 6272108886b3edadc885fdba79710e87fb950b235d83810c80044b595e305323
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -70,7 +90,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.6
-    created: "2027-01-01T00:10:21.722058487Z"
+    created: "2027-01-02T12:01:06.52757048Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: a3da21e40e50d479ca97dfa0718ab440f4c891b363c946e86cbaa6f853bacc48
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -90,7 +110,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.5
-    created: "2027-01-01T00:10:21.721203914Z"
+    created: "2027-01-02T12:01:06.526663536Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 331dbeaa797c25b1ea38e09d2a28f507833a6ab6274bb5fdb90298e0f9e04641
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -110,7 +130,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.4
-    created: "2027-01-01T00:10:21.720272072Z"
+    created: "2027-01-02T12:01:06.525748667Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 28a208576811b9fb131a058da712dda90301f8131a62b8f6d83225584836434e
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -130,7 +150,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.3
-    created: "2027-01-01T00:10:21.719188501Z"
+    created: "2027-01-02T12:01:06.52470077Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: b510a3d86684f795d74c570e3b26df1e3181a6bd558386d3ffed1b978e186b44
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -150,7 +170,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.2
-    created: "2027-01-01T00:10:21.718539102Z"
+    created: "2027-01-02T12:01:06.52283632Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 870ada1df779d33f09e537383d7e3b59687d285ee9047dc93ae96f87f6317e9f
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -170,7 +190,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.7-rc.1
-    created: "2027-01-01T00:10:21.71794168Z"
+    created: "2027-01-02T12:01:06.520433691Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: e80a2b915d100c3e6d73642e616ac8ee4308b282fc3887bc4cbfca065cc6daf5
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -190,7 +210,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.6
-    created: "2027-01-01T00:10:21.71733314Z"
+    created: "2027-01-02T12:01:06.519525595Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 372e40f64af629bf59e6e947d6a06f38fe6e5b89e38dfc5d6ff631a4d5698c40
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -210,7 +230,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.5
-    created: "2027-01-01T00:10:21.716733981Z"
+    created: "2027-01-02T12:01:06.51862359Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 9db0b61ac84e53121774ce3bb916f966fa4bc76430e6516a966915f1f5cf7275
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -230,7 +250,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.5-rc.1
-    created: "2027-01-01T00:10:21.716044037Z"
+    created: "2027-01-02T12:01:06.517734209Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 85499d353c11f4a649bb9eeb3aedcf0cb7b31c8a6d2272f079eba20c1c5fbc2f
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -250,7 +270,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.4
-    created: "2027-01-01T00:10:21.715367527Z"
+    created: "2027-01-02T12:01:06.516812167Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 6f57d7c8e5bf3555158a4f083aabdccb6b5923d7294e2fa4f67965b0697eb754
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -270,7 +290,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.4-rc.2
-    created: "2027-01-01T00:10:21.71445379Z"
+    created: "2027-01-02T12:01:06.515473788Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 2774214a2a412f7df19cbcbb1f184a0365db77df79e353d19aa4ed3b9eefc223
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -290,7 +310,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.4-rc.1
-    created: "2027-01-01T00:10:21.713243172Z"
+    created: "2027-01-02T12:01:06.513184575Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: b66110ad5e80b431c578245f8737d69b274b975a39b7dd01d36514431018ece5
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -310,7 +330,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.3
-    created: "2027-01-01T00:10:21.712051012Z"
+    created: "2027-01-02T12:01:06.5122717Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: eeacd04378b01d85ab647a56e0a19b202c0892b9a17d50d3eb67fa40854b0457
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -330,7 +350,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.3-rc.1
-    created: "2027-01-01T00:10:21.711356116Z"
+    created: "2027-01-02T12:01:06.511137071Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 87868d06e78ec51833ab61e61b51ef6ec93ed7ef5f7321dccacd877fab810913
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -350,7 +370,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.2
-    created: "2027-01-01T00:10:21.710683851Z"
+    created: "2027-01-02T12:01:06.510177759Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: c0bd49afa65cd4f3f12ce367724f6c1a971b57fdf22c045f79598f293aad876c
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -370,7 +390,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.2-rc.2
-    created: "2027-01-01T00:10:21.709997817Z"
+    created: "2027-01-02T12:01:06.509240579Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 8f7a29ec190149c15db4b108efbe6efe71b0b31a49637da3bd161566a4dc2b07
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -390,7 +410,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.2-rc.1
-    created: "2027-01-01T00:10:21.709331822Z"
+    created: "2027-01-02T12:01:06.508315581Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 36e089d732033afa1315f91faa9f5671d69d6877a9c25d99c3c8e87f42d9dcfa
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -410,7 +430,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.1
-    created: "2027-01-01T00:10:21.708629011Z"
+    created: "2027-01-02T12:01:06.507040891Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 97d68ed04e31c1eef78daeedcd22213efb5734fa351a00a5247a7b905922de78
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -430,7 +450,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.1-rc.1
-    created: "2027-01-01T00:10:21.707909476Z"
+    created: "2027-01-02T12:01:06.50501274Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 4de5748ffbd72f99c1095a0a5bd3b57631e73fdbca5dd31a3d93adb5f8db92fe
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -450,7 +470,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.0
-    created: "2027-01-01T00:10:21.706500871Z"
+    created: "2027-01-02T12:01:06.504132646Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 9c2a7493825bc63de18022a2140123a7b27bbbb33fe79443aa5ae65f6a2df3de
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -470,7 +490,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.9.0-rc.1
-    created: "2027-01-01T00:10:21.706043552Z"
+    created: "2027-01-02T12:01:06.503350296Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 727792a54d10f7ca94d1eb1753ab1f20817daf6bbe35882098179e77e89a855f
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -490,7 +510,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.3-rc.2
-    created: "2027-01-01T00:10:21.705558438Z"
+    created: "2027-01-02T12:01:06.502671728Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: f0cc4613395f090aa55f4742be12d621374728197c378d993fc08829b65d2bf9
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -510,7 +530,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.3-rc.1
-    created: "2027-01-01T00:10:21.705120913Z"
+    created: "2027-01-02T12:01:06.502006896Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 5c8c6c8164df40e15da1c22df9b814c2458c0e2577bbfa92769cec9066d96702
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -530,7 +550,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.2
-    created: "2027-01-01T00:10:21.704647551Z"
+    created: "2027-01-02T12:01:06.501281221Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: a43c68df675d20175dc258fa28d76f5ec81b948c3790416c2da49b5dd58e07b9
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -550,7 +570,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.1
-    created: "2027-01-01T00:10:21.704166631Z"
+    created: "2027-01-02T12:01:06.5006004Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 9ec9aebc02eb22d51b8a7039cc7f039d8331b8e73970e528bb41c59a4c9549d7
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -570,7 +590,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.0
-    created: "2027-01-01T00:10:21.703699525Z"
+    created: "2027-01-02T12:01:06.499914488Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 8cc0e2c6cc8d0f1d44bddb7db57e9afbd0f6d970eab04088e4511e4c021d36c3
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -590,7 +610,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.0-rc.3
-    created: "2027-01-01T00:10:21.70321027Z"
+    created: "2027-01-02T12:01:06.499168666Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: d0f61d1cdb21511a112390bd7b715d3dd98517eb93c71f2f51201455d45f2eea
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -610,7 +630,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.0-rc.2
-    created: "2027-01-01T00:10:21.702681669Z"
+    created: "2027-01-02T12:01:06.498449823Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 4fcc0c2781fee4e6538ce1667f689387f4ec6c703895bf398f43d67745e02ca8
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -630,7 +650,7 @@ entries:
           email: iofog-dev@eclipse.org
     apiVersion: v2
     appVersion: 3.8.0-rc.1
-    created: "2027-01-01T00:10:21.70211981Z"
+    created: "2027-01-02T12:01:06.497604885Z"
     description: Helm chart for the ioFog operator and ControlPlane
     digest: 15c153ebce56b7df798a527b0703f05fb26884ba002fcf82298da0dee7f46451
     home: https://github.com/eclipse-iofog/iofog-operator
@@ -641,4 +661,4 @@ entries:
     urls:
     - https://eclipse-iofog.github.io/iofog-operator/iofog-operator-3.8.0-rc.1.tgz
     version: 3.8.0-rc.1
-generated: "2027-01-01T00:10:21.701394366Z"
+generated: "2027-01-02T12:01:06.496592464Z"
